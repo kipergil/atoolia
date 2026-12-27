@@ -5,13 +5,15 @@ import { filterProjects, sortProjects } from '@shared/logic';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/Field';
 import { ShareButton } from '@/components/ShareButton';
-import { ClaimBar } from '@/components/ClaimBar';
+import { ClaimBar, usePageClaim } from '@/components/ClaimBar';
 import { Avatar, MissingPage, PortfolioSkeleton, ProjectCard, PublicFrame, SocialLinks } from '@/components/PublicBits';
 import { usePortfolio } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 
 export default function PublicPortfolio({ username }: { username: string }) {
   const { data, isLoading, isError } = usePortfolio(username);
+  // Starts checking a claim link alongside the page data, not after it.
+  const claim = usePageClaim(username);
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [sort, setSort] = useState<ProjectSort>('custom');
@@ -24,6 +26,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
   if (isLoading) {
     return (
       <PublicFrame accent="ink">
+        {claim.hasLink && <ClaimBar claim={claim} />}
         <PortfolioSkeleton />
       </PublicFrame>
     );
@@ -33,7 +36,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
   const { profile, projects, categories, links } = data;
   return (
     <PublicFrame accent={profile.accent} seed={profile.username} branding={data.showBranding}>
-      <ClaimBar username={profile.username} />
+      <ClaimBar claim={claim} />
       <header className="flex flex-col items-center gap-4 pb-8 pt-4 text-center">
         <Avatar profile={profile} />
         <div>

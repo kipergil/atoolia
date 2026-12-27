@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ClaimBar } from '@/components/ClaimBar';
+import { ClaimBar, usePageClaim } from '@/components/ClaimBar';
+function Bar({ username }: { username: string }) {
+  return <ClaimBar claim={usePageClaim(username)} />;
+}
 import { managedPage, pendingClaim, setManagedPage, setPendingClaim } from '@/lib/curation';
 import { api, setTokenSource } from '@/lib/queryClient';
 import Claim from '@/pages/Claim';
@@ -38,7 +41,7 @@ describe('the claim bar', () => {
   it('picks the token out of #claim=, takes it out of the address bar, and offers to claim', async () => {
     window.history.replaceState(null, '', `/u/halil-turkmen#claim=${TOKEN}`);
     const calls = serve(() => valid);
-    mount(<ClaimBar username="halil-turkmen" />);
+    mount(<Bar username="halil-turkmen" />);
     expect(await screen.findByRole('link', { name: 'Claim this page' })).toHaveAttribute('href', '/claim');
     expect(window.location.hash).toBe('');
     expect(window.location.pathname).toBe('/u/halil-turkmen');
@@ -50,7 +53,7 @@ describe('the claim bar', () => {
   it('a link kept for one page does not show on another maker’s page', async () => {
     setPendingClaim({ token: TOKEN, username: 'halil-turkmen' });
     const calls = serve(() => valid);
-    mount(<ClaimBar username="someone-else" />);
+    mount(<Bar username="someone-else" />);
     await new Promise((r) => setTimeout(r, 20));
     expect(calls).toHaveLength(0);
     expect(screen.queryByRole('link', { name: 'Claim this page' })).not.toBeInTheDocument();
@@ -58,13 +61,13 @@ describe('the claim bar', () => {
 
   it('shows nothing without a link, or when the link is no longer valid', async () => {
     serve(() => valid);
-    const { unmount } = mount(<ClaimBar username="halil-turkmen" />);
+    const { unmount } = mount(<Bar username="halil-turkmen" />);
     expect(screen.queryByRole('link', { name: 'Claim this page' })).not.toBeInTheDocument();
     unmount();
 
     window.history.replaceState(null, '', `/u/halil-turkmen#claim=${TOKEN}`);
     const calls = serve(() => ({ status: 410, body: { error: 'This claim link is not valid.', code: 'claim_invalid' } }));
-    mount(<ClaimBar username="halil-turkmen" />);
+    mount(<Bar username="halil-turkmen" />);
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(screen.queryByRole('link', { name: 'Claim this page' })).not.toBeInTheDocument();
   });

@@ -91,6 +91,41 @@ describe('public portfolio', () => {
     expect(titles()).toHaveLength(3);
   });
 
+  it('a claim link is checked at the same time as the page loads, with its place held meanwhile', async () => {
+    window.history.replaceState(null, '', '/u/ada#claim=tok_abcdefghijklmnopqrstuvwxyz0123456789');
+    let releasePage!: () => void;
+    const pageHeld = new Promise<void>((r) => (releasePage = r));
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      if (url === '/api/public/u/ada') await pageHeld;
+      const body = url === '/api/claims/check' ? { username: 'ada', displayName: 'Ada Lovelace', emailLocked: false } : portfolio;
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    mount(<PublicPortfolio username="ada" />);
+    // The check goes out while the page data is still on its way.
+    await vi.waitFor(() => expect(urls).toContain('/api/claims/check'));
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    releasePage();
+    expect(await screen.findByRole('link', { name: 'Claim this page' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ada Lovelace' })).toBeInTheDocument();
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('holds the claim bar’s place while the link is being checked', async () => {
+    window.history.replaceState(null, '', '/u/ada#claim=tok_abcdefghijklmnopqrstuvwxyz0123456789');
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/api/claims/check') await new Promise(() => {});
+      return new Response(JSON.stringify(portfolio), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    mount(<PublicPortfolio username="ada" />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' })).toBeInTheDocument();
+    expect(screen.getByTestId('claim-bar-placeholder')).toBeInTheDocument();
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('a missing or private page shows a not-found screen, not an error', async () => {
     serve({});
     mount(<PublicPortfolio username="ghost" />);
