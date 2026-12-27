@@ -79,7 +79,7 @@ describe('content security policy', () => {
     const pk = 'pk_live_' + Buffer.from('clerk.example.com$').toString('base64');
     const csp = contentSecurityPolicy({ clerkPublishableKey: pk, isDev: false }).directives;
     expect(csp.scriptSrc).toEqual(expect.arrayContaining(['https://clerk.example.com', 'https://*.protect.clerk.com']));
-    expect(csp.connectSrc).toEqual(expect.arrayContaining(['https://clerk.example.com', 'https://*.protect.clerk.com']));
+    expect(csp.connectSrc).toEqual(expect.arrayContaining(['https://clerk.example.com', 'https://*.protect.clerk.com', 'https://*.protect.clerk.com:*']));
   });
 
   it('ignores a malformed key rather than emitting a broken source', () => {
