@@ -222,9 +222,9 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
   def(
     'vitrin_projects',
     ['owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url', 'embed_url', 'embed_enabled',
-      'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'featured', 'listed', 'feedback_enabled',
+      'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'featured', 'listed', 'home_pick', 'home_pick_at', 'feedback_enabled',
       'sort_order', 'date_created', 'date_updated'],
-    { defaults: { kind: 'app', status: 'draft', embed_enabled: false, featured: false, listed: true, feedback_enabled: true, sort_order: 0 } },
+    { defaults: { kind: 'app', status: 'draft', embed_enabled: false, featured: false, listed: true, home_pick: false, home_pick_at: null, feedback_enabled: true, sort_order: 0 } },
   );
   def('vitrin_categories', ['owner', 'name', 'slug', 'sort_order', 'date_created']);
   def('vitrin_project_categories', ['project', 'category']);

@@ -142,3 +142,65 @@ describe('search engines follow the same switch', () => {
     expect((await request(h.app).get('/u/user-ada/board')).text).toContain('noindex');
   });
 });
+
+describe('the Featured tab', () => {
+  const pick = (h: Harness, as: string, id: string, picked: boolean) =>
+    request(h.app).put(`/api/admin/projects/${id}/home-pick`).set('x-test-user', as).send({ picked });
+  function withAdmin(h: Harness) {
+    const admin = seedMember(h.fake, 'user_admin');
+    h.fake.table('vitrin_users').find((u) => u.id === admin.id)!.is_admin = true;
+    return admin;
+  }
+
+  it('shows only picked projects, newest pick first, and never one the member keeps out of the directory', async () => {
+    const h = createHarness();
+    withAdmin(h);
+    const ada = maker(h, 'user_ada');
+    const quiet = seedMember(h.fake, 'user_quiet'); // page not listed
+    const first = project(h, ada.id, { title: 'First pick' });
+    const second = project(h, ada.id, { title: 'Second pick' });
+    project(h, ada.id, { title: 'Not picked' });
+    const draft = project(h, ada.id, { title: 'Picked draft', status: 'draft' });
+    const off = project(h, ada.id, { title: 'Picked, switched off', listed: false });
+    const hidden = project(h, quiet.id, { title: 'Picked, page unlisted' });
+
+    for (const p of [first, draft, off, hidden]) expect((await pick(h, 'user_admin', p.id, true)).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await pick(h, 'user_admin', second.id, true)).body).toEqual({ picked: true });
+
+    const featured = await request(h.app).get('/api/directory/featured');
+    expect(featured.status).toBe(200);
+    expect(titles(featured)).toEqual(['Second pick', 'First pick']);
+    expect(featured.body.items.every((i: { picked: boolean }) => i.picked)).toBe(true);
+
+    // All projects is unchanged, and says which ones are picked.
+    const all = await request(h.app).get('/api/directory/projects?sort=name');
+    expect(titles(all)).toEqual(['First pick', 'Not picked', 'Second pick']);
+    expect(all.body.items.map((i: { picked: boolean }) => i.picked)).toEqual([true, false, true]);
+
+    expect((await pick(h, 'user_admin', first.id, false)).status).toBe(200);
+    expect(titles(await request(h.app).get('/api/directory/featured'))).toEqual(['Second pick']);
+  });
+
+  it('only admins pick: members get 403, visitors 401, and nothing changes', async () => {
+    const h = createHarness();
+    const ada = maker(h, 'user_ada');
+    const p = project(h, ada.id, { title: 'Mine' });
+    expect((await pick(h, 'user_ada', p.id, true)).status).toBe(403);
+    expect((await request(h.app).put(`/api/admin/projects/${p.id}/home-pick`).send({ picked: true })).status).toBe(401);
+    expect((await request(h.app).get('/api/directory/featured')).body.items).toHaveLength(0);
+  });
+
+  it('a member editing their project keeps the pick, and cannot set it themselves', async () => {
+    const h = createHarness();
+    withAdmin(h);
+    const ada = maker(h, 'user_ada');
+    const p = project(h, ada.id, { title: 'Board' });
+    await pick(h, 'user_admin', p.id, true);
+    const sneaky = await request(h.app).patch(`/api/projects/${p.id}`).set('x-test-user', 'user_ada').send({ homePick: true });
+    expect(sneaky.status).toBe(400);
+    const edit = await request(h.app).patch(`/api/projects/${p.id}`).set('x-test-user', 'user_ada').send({ title: 'Board v2' });
+    expect(edit.status).toBe(200);
+    expect(titles(await request(h.app).get('/api/directory/featured'))).toEqual(['Board v2']);
+  });
+});

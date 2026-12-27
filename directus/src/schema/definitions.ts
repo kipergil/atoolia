@@ -87,6 +87,8 @@ export const COLLECTIONS: CollectionDef[] = [
     timestampField('screenshot_at', { note: 'When the screenshot job last tried' }),
     booleanField('featured', false),
     booleanField('listed', true, { note: 'In the directory when the profile is listed; the member can switch one off' }),
+    booleanField('home_pick', false, { note: 'Picked by an admin for the Featured tab on the home page' }),
+    timestampField('home_pick_at', { note: 'When an admin picked it; orders the Featured tab' }),
     booleanField('feedback_enabled', true),
     integerField('sort_order', { default: 0 }),
     dateCreatedField(),

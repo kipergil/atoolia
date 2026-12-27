@@ -1,4 +1,4 @@
-import { ArrowRight, Check, LayoutGrid, MessageSquareText, MonitorPlay, Search, X } from 'lucide-react';
+import { ArrowRight, Check, LayoutGrid, MessageSquareText, MonitorPlay, Search, Star, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ProjectKind } from '@shared/enums';
@@ -13,10 +13,11 @@ import { ThemeToggle, Wordmark } from '@/components/AppShell';
 import { NativeSelect } from '@/components/Field';
 import { Avatar } from '@/components/PublicBits';
 import { AccountButton, useSession } from '@/lib/auth';
-import { useDirectory, useMe, type DirectoryTab } from '@/lib/hooks';
+import { useDirectory, useHomePick, useMe, type DirectoryTab } from '@/lib/hooks';
 import { cn, imageUrl } from '@/lib/utils';
 
 const SORT_LABELS: Record<DirectorySort, string> = { newest: 'Newest', updated: 'Recently updated', name: 'A–Z' };
+const TAB_LABELS: Record<DirectoryTab, string> = { featured: 'Featured', projects: 'All projects', makers: 'Makers' };
 
 const FEATURES = [
   {
@@ -44,12 +45,15 @@ function useDirectoryParams() {
   const search = useSearch();
   const [, navigate] = useLocation();
   const params = new URLSearchParams(search);
-  const tab: DirectoryTab = params.get('tab') === 'makers' ? 'makers' : 'projects';
+  const tabParam = params.get('tab');
+  const q = params.get('q') ?? '';
+  // No tab in the address: Featured, unless it carries a search (older links searched all projects).
+  const tab: DirectoryTab =
+    tabParam === 'makers' ? 'makers' : tabParam === 'projects' || (!tabParam && (q || params.get('kind'))) ? 'projects' : 'featured';
   const sortParam = params.get('sort') as DirectorySort | null;
   const sort: DirectorySort = sortParam && DirectorySort.includes(sortParam) ? sortParam : 'newest';
   const kindParam = params.get('kind');
   const kind = kindParam && (ProjectKind.values as readonly string[]).includes(kindParam) ? kindParam : undefined;
-  const q = params.get('q') ?? '';
   const set = (changes: Record<string, string | undefined>) => {
     const next = new URLSearchParams(search);
     for (const [key, value] of Object.entries(changes)) {
@@ -66,12 +70,14 @@ export default function Home() {
   const { isLoaded, isSignedIn } = useSession();
   const { tab, sort, kind, q, set } = useDirectoryParams();
   const [text, setText] = useState(q);
+  // Featured has no search of its own: searching from it looks through all projects.
+  const searchChange = (value: string) => ({ q: value || undefined, ...(tab === 'featured' && value ? { tab: 'projects' } : {}) });
 
   // Typing updates the address bar (and so the search) after a short pause.
   useEffect(() => {
     const value = text.trim();
     if (value === q) return;
-    const t = setTimeout(() => set({ q: value || undefined }), 300);
+    const t = setTimeout(() => set(searchChange(value)), 300);
     return () => clearTimeout(t);
   }, [text]);
 
@@ -111,12 +117,12 @@ export default function Home() {
             Apps, scripts, widgets and dashboards from independent makers. Search them, try them, tell them what you think.
           </p>
 
-          <form role="search" className="relative mt-7 max-w-2xl" onSubmit={(e) => (e.preventDefault(), set({ q: text.trim() || undefined }))}>
+          <form role="search" className="relative mt-7 max-w-2xl" onSubmit={(e) => (e.preventDefault(), set(searchChange(text.trim())))}>
             <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
-              aria-label={tab === 'projects' ? 'Search projects' : 'Search makers'}
-              placeholder={tab === 'projects' ? 'Search projects' : 'Search makers'}
+              aria-label={tab === 'makers' ? 'Search makers' : 'Search projects'}
+              placeholder={tab === 'makers' ? 'Search makers' : 'Search projects'}
               className="h-12 rounded-lg pl-11 pr-11 text-base"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -139,23 +145,26 @@ export default function Home() {
           <div className="sticky top-0 z-sticky -mx-4 mb-6 bg-background/90 px-4 backdrop-blur sm:mx-0 sm:px-0">
             <div className="flex items-center justify-between gap-3 border-b py-1.5">
               <div role="tablist" aria-label="Browse" className="-my-1.5 flex self-stretch">
-                {(['projects', 'makers'] as const).map((t) => (
+                {(['featured', 'projects', 'makers'] as const).map((t) => (
                   <button
                     key={t}
                     role="tab"
                     type="button"
                     aria-selected={tab === t}
-                    onClick={() => set({ tab: t === 'projects' ? undefined : t, kind: undefined })}
+                    onClick={() => {
+                      if (t === 'featured') setText('');
+                      set({ tab: t === 'featured' ? undefined : t, kind: undefined, ...(t === 'featured' ? { q: undefined } : {}) });
+                    }}
                     className={cn(
                       'pressable -mb-px border-b-2 px-3 py-3 text-sm',
                       tab === t ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    {t === 'projects' ? 'Projects' : 'Makers'}
+                    {TAB_LABELS[t]}
                   </button>
                 ))}
               </div>
-              <div className="w-36 shrink-0 sm:w-44">
+              <div className={cn('w-36 shrink-0 sm:w-44', tab === 'featured' && 'invisible')} aria-hidden={tab === 'featured'}>
                 <NativeSelect aria-label="Sort" className="h-9 text-sm" value={sort} onChange={(e) => set({ sort: e.target.value === 'newest' ? undefined : e.target.value })}>
                   {DirectorySort.filter((s) => tab === 'projects' || s !== 'updated').map((s) => (
                     <option key={s} value={s}>
@@ -185,7 +194,13 @@ export default function Home() {
             )}
           </div>
 
-          {tab === 'projects' ? <ProjectResults q={q} kind={kind} sort={sort} /> : <MakerResults q={q} sort={sort} />}
+          {tab === 'featured' ? (
+            <FeaturedResults onBrowseAll={() => set({ tab: 'projects' })} />
+          ) : tab === 'projects' ? (
+            <ProjectResults q={q} kind={kind} sort={sort} />
+          ) : (
+            <MakerResults q={q} sort={sort} />
+          )}
         </section>
 
         {!(isLoaded && isSignedIn) && <ForMakers />}
@@ -215,6 +230,39 @@ function ListNudge() {
         <Link href="/dashboard/page">List my page</Link>
       </Button>
     </div>
+  );
+}
+
+/** The first tab: only apps an admin picked. */
+function FeaturedResults({ onBrowseAll }: { onBrowseAll: () => void }) {
+  const query = useDirectory('featured', { sort: 'newest' });
+  const isAdmin = useMe().data?.isAdmin === true;
+  const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+  if (query.isPending) return <GridSkeleton label="Loading featured apps" />;
+  if (query.isError) return <Empty title="The featured apps could not be loaded." body="Try again in a moment." />;
+  if (!items.length)
+    return (
+      <div className="rounded-lg border border-dashed px-6 py-14 text-center">
+        <p className="font-semibold">No featured apps yet.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {isAdmin ? 'Pick apps from All projects: use the star on a project to feature it here.' : 'Meanwhile, everything makers have listed is under All projects.'}
+        </p>
+        <Button variant="outline" size="sm" className="mt-5" onClick={onBrowseAll}>
+          Browse all projects
+        </Button>
+      </div>
+    );
+  return (
+    <>
+      <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((p) => (
+          <li key={p.id}>
+            <ProjectTile project={p} />
+          </li>
+        ))}
+      </ul>
+      <MoreButton query={query} />
+    </>
   );
 }
 
@@ -261,6 +309,7 @@ function MakerResults({ q, sort }: { q: string; sort: string }) {
 function ProjectTile({ project }: { project: DirectoryProject }) {
   return (
     <div className="group relative space-y-3">
+      <HomePickToggle project={project} />
       <div className="aspect-[16/10] overflow-hidden rounded-md border bg-muted">
         {project.image ? (
           <img src={imageUrl(project.image, 'thumb')} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
@@ -289,6 +338,30 @@ function ProjectTile({ project }: { project: DirectoryProject }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Admins only: feature a project on the home page, or take it off. Others see nothing. */
+function HomePickToggle({ project }: { project: DirectoryProject }) {
+  const isAdmin = useMe().data?.isAdmin === true;
+  const pick = useHomePick();
+  if (!isAdmin) return null;
+  const picked = pick.isPending ? !project.picked : project.picked;
+  return (
+    <button
+      type="button"
+      aria-pressed={picked}
+      aria-label={picked ? `Remove ${project.title} from featured` : `Feature ${project.title} on the home page`}
+      title={picked ? 'Featured on the home page' : 'Feature on the home page'}
+      disabled={pick.isPending}
+      onClick={() => pick.mutate({ id: project.id, picked: !project.picked })}
+      className={cn(
+        'pressable absolute right-2 top-2 z-raised grid h-9 w-9 place-items-center rounded-full border bg-background/90 shadow-sm backdrop-blur hover:bg-background',
+        picked ? 'text-primary' : 'text-muted-foreground',
+      )}
+    >
+      <Star className={cn('h-4 w-4', picked && 'fill-current')} />
+    </button>
   );
 }
 

@@ -135,6 +135,8 @@ export interface DirectoryProject {
   kind: ProjectKind;
   image: string | null;
   dateCreated: string | null;
+  /** An admin picked it for the home page's Featured tab. */
+  picked: boolean;
   maker: { username: string; displayName: string; avatar: string | null };
 }
 

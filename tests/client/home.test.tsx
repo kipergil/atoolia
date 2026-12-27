@@ -4,19 +4,23 @@ import userEvent from '@testing-library/user-event';
 import type { DirectoryMaker, DirectoryProject } from '@shared/types';
 import Home from '@/pages/Home';
 
-vi.mock('@/lib/auth', () => ({ useSession: () => ({ isLoaded: true, isSignedIn: false }), AccountButton: () => null }));
+const session = vi.hoisted(() => ({ signedIn: false }));
+vi.mock('@/lib/auth', () => ({ useSession: () => ({ isLoaded: true, isSignedIn: session.signedIn }), AccountButton: () => null }));
 
 const tile = (title: string, over: Partial<DirectoryProject> = {}): DirectoryProject => ({
-  id: title, title, slug: title.toLowerCase(), summary: null, kind: 'app', image: null, dateCreated: null,
+  id: title, title, slug: title.toLowerCase(), summary: null, kind: 'app', image: null, dateCreated: null, picked: false,
   maker: { username: 'ada', displayName: 'Ada Lovelace', avatar: null }, ...over,
 });
 const maker: DirectoryMaker = { username: 'bob', displayName: 'Bob Builder', headline: 'Power BI', avatar: null, projectCount: 3, previews: [] };
 
+const calls: { url: URL; method: string; body: unknown }[] = [];
 function serve(answer: (url: URL) => unknown) {
   const urls: URL[] = [];
-  vi.stubGlobal('fetch', async (input: string) => {
+  calls.length = 0;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = new URL(input, 'http://localhost');
     urls.push(url);
+    calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
     return new Response(JSON.stringify(answer(url)), { status: 200, headers: { 'content-type': 'application/json' } });
   });
   return urls;
@@ -24,7 +28,10 @@ function serve(answer: (url: URL) => unknown) {
 const directoryCalls = (urls: URL[], tab: string) => urls.filter((u) => u.pathname === `/api/directory/${tab}`);
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Home /></QueryClientProvider>);
 
-beforeEach(() => window.history.replaceState(null, '', '/'));
+beforeEach(() => {
+  session.signedIn = false;
+  window.history.replaceState(null, '', '/');
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('home directory', () => {
@@ -45,12 +52,14 @@ describe('home directory', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search projects' }), 'sales');
     await screen.findByRole('link', { name: 'Sales Board' });
     expect(directoryCalls(urls, 'projects').at(-1)!.searchParams.get('q')).toBe('sales');
-    expect(window.location.search).toBe('?q=sales');
+    expect(window.location.search).toBe('?q=sales&tab=projects');
+    expect(screen.getByRole('tab', { name: 'All projects' })).toHaveAttribute('aria-selected', 'true');
     // One request for the finished word, not one per keystroke.
     expect(directoryCalls(urls, 'projects').filter((u) => u.searchParams.has('q'))).toHaveLength(1);
   });
 
   it('a kind chip narrows the projects', async () => {
+    window.history.replaceState(null, '', '/?tab=projects');
     const urls = serve(() => ({ items: [tile('Any')], hasMore: false }));
     const user = userEvent.setup();
     mount();
@@ -77,6 +86,7 @@ describe('home directory', () => {
   });
 
   it('loads more when there is more', async () => {
+    window.history.replaceState(null, '', '/?tab=projects');
     const urls = serve((u) => (u.searchParams.get('page') === '2' ? { items: [tile('Second')], hasMore: false } : { items: [tile('First')], hasMore: true }));
     const user = userEvent.setup();
     mount();
@@ -89,6 +99,7 @@ describe('home directory', () => {
   });
 
   it('an empty directory invites visitors to be first', async () => {
+    window.history.replaceState(null, '', '/?tab=projects');
     serve(() => ({ items: [], hasMore: false }));
     mount();
     expect(await screen.findByText('The directory is just opening.')).toBeInTheDocument();
@@ -102,5 +113,54 @@ describe('home directory', () => {
     expect(await screen.findByText('Nothing matches.')).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search projects' })).toHaveValue('zzz');
     expect(directoryCalls(urls, 'projects')[0].searchParams.get('q')).toBe('zzz');
+  });
+
+  it('opens on Featured: only the apps admins picked', async () => {
+    const urls = serve((u) => ({ items: u.pathname.endsWith('/featured') ? [tile('Picked app', { picked: true })] : [tile('Everything else')], hasMore: false }));
+    mount();
+    expect(await screen.findByRole('link', { name: 'Picked app' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Featured' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('link', { name: 'Everything else' })).not.toBeInTheDocument();
+    expect(directoryCalls(urls, 'featured')).toHaveLength(1);
+    expect(directoryCalls(urls, 'projects')).toHaveLength(0);
+  });
+
+  it('with nothing featured yet, points to All projects', async () => {
+    const urls = serve((u) => ({ items: u.pathname.endsWith('/featured') ? [] : [tile('Listed app')], hasMore: false }));
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Browse all projects' }));
+    expect(await screen.findByRole('link', { name: 'Listed app' })).toBeInTheDocument();
+    expect(window.location.search).toBe('?tab=projects');
+    expect(directoryCalls(urls, 'projects')).toHaveLength(1);
+  });
+
+  it('visitors and members get no feature button; admins can feature a project', async () => {
+    serve(() => ({ items: [tile('Board', { id: 'p1' })], hasMore: false }));
+    const { unmount } = mount();
+    await screen.findByRole('link', { name: 'Board' });
+    expect(screen.queryByRole('button', { name: /Feature Board/ })).not.toBeInTheDocument();
+    unmount();
+
+    session.signedIn = true;
+    window.history.replaceState(null, '', '/?tab=projects');
+    serve((u) => (u.pathname === '/api/me' ? { isAdmin: true, profile: { isPublic: true, listed: true } } : u.pathname.startsWith('/api/admin') ? { picked: true } : { items: [tile('Board', { id: 'p1' })], hasMore: false }));
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Feature Board on the home page' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect(put.url.pathname).toBe('/api/admin/projects/p1/home-pick');
+    expect(put.body).toEqual({ picked: true });
+  });
+
+  it('a member who is not an admin sees no feature button', async () => {
+    session.signedIn = true;
+    window.history.replaceState(null, '', '/?tab=projects');
+    serve((u) => (u.pathname === '/api/me' ? { isAdmin: false, profile: { isPublic: true, listed: true } } : { items: [tile('Board')], hasMore: false }));
+    mount();
+    await screen.findByRole('link', { name: 'Board' });
+    await waitFor(() => expect(calls.some((c) => c.url.pathname === '/api/me')).toBe(true));
+    expect(screen.queryByRole('button', { name: /Feature Board/ })).not.toBeInTheDocument();
   });
 });

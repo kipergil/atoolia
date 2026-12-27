@@ -1,7 +1,8 @@
 import { displayImage } from '../../shared/logic';
 import { DIRECTORY_PAGE_SIZE, type DirectoryQuery } from '../../shared/schemas';
 import type { DirectoryMaker, DirectoryPage, DirectoryProject } from '../../shared/types';
-import type { ProfileRow, ProjectRow, Storage } from '../storage';
+import type { ProfileRow, ProjectRow, Storage, UserRow } from '../storage';
+import { forbidden, notFound } from './errors';
 
 /**
  * The public directory (home page). Only members who opted in are in it:
@@ -27,6 +28,7 @@ function toDirectoryProject(r: ProjectRow, maker: ProfileRow): DirectoryProject 
     kind: r.kind ?? 'other',
     image: imageOf(r),
     dateCreated: r.date_created ?? null,
+    picked: r.home_pick === true,
     maker: { username: maker.username, displayName: maker.display_name, avatar: maker.avatar ?? null },
   };
 }
@@ -47,7 +49,7 @@ async function orEmptyBeforeMigration<T>(storage: Storage, run: () => Promise<Di
     return await run();
   } catch (error) {
     const pending = await storage.pendingFields().catch(() => []);
-    if (pending.some((f) => f.endsWith('.listed'))) return EMPTY;
+    if (pending.some((f) => f.endsWith('.listed') || f.endsWith('.home_pick'))) return EMPTY;
     throw error;
   }
 }
@@ -69,6 +71,38 @@ export function directoryProjects(storage: Storage, query: DirectoryQuery): Prom
       hasMore: rows.length > DIRECTORY_PAGE_SIZE,
     };
   });
+}
+
+/**
+ * The home page's first tab: projects an admin picked, newest pick first.
+ * A pick never overrides the member's own switches: a picked project that is
+ * a draft, switched off, or on an unlisted page is not shown.
+ */
+export function directoryFeatured(storage: Storage, query: Pick<DirectoryQuery, 'page'>): Promise<DirectoryPage<DirectoryProject>> {
+  return orEmptyBeforeMigration(storage, async () => {
+    const makers = await storage.listListedProfiles({ limit: MAX_LISTED_MAKERS });
+    const byOwner = new Map(makers.map((p) => [p.owner, p]));
+    const rows = await storage.listDirectoryProjects({
+      owners: [...byOwner.keys()],
+      picked: true,
+      sort: ['-home_pick_at', '-date_created'],
+      limit: DIRECTORY_PAGE_SIZE + 1,
+      offset: (query.page - 1) * DIRECTORY_PAGE_SIZE,
+    });
+    return {
+      items: rows.slice(0, DIRECTORY_PAGE_SIZE).map((r) => toDirectoryProject(r, byOwner.get(r.owner)!)),
+      hasMore: rows.length > DIRECTORY_PAGE_SIZE,
+    };
+  });
+}
+
+/** Only admins pick for the home page. Members' own edits never touch the pick. */
+export async function setHomePick(storage: Storage, user: UserRow, projectId: string, picked: boolean): Promise<{ picked: boolean }> {
+  if (!user.is_admin) throw forbidden('Only admins choose the featured apps');
+  const row = await storage.getProject(projectId);
+  if (!row) throw notFound('Project not found');
+  await storage.updateProject(projectId, { home_pick: picked, home_pick_at: picked ? new Date().toISOString() : null });
+  return { picked };
 }
 
 export function directoryMakers(storage: Storage, query: DirectoryQuery): Promise<DirectoryPage<DirectoryMaker>> {

@@ -53,22 +53,42 @@ export const usePublicProject = (username: string, slug: string) =>
     retry: false,
   });
 
-export type DirectoryTab = 'projects' | 'makers';
+export type DirectoryTab = 'featured' | 'projects' | 'makers';
 export interface DirectoryParams {
   q?: string;
   kind?: string;
   sort: string;
 }
 
+/**
+ * The directory sits behind a 30-second shared cache. After an admin changes a
+ * pick, their next reads carry a fresh value so they see the change at once;
+ * visitors catch up when the cache turns over.
+ */
+let directoryBust = 0;
+
 /** The public directory, a page at a time ("Load more"). Earlier results stay on screen while a new search loads. */
+/** Admins only: put a project on (or take it off) the home page's Featured tab. */
+export function useHomePick() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, picked }: { id: string; picked: boolean }) => api<{ picked: boolean }>(`/admin/projects/${id}/home-pick`, { method: 'PUT', body: { picked } }),
+    onSuccess: () => {
+      directoryBust = Date.now();
+      return qc.invalidateQueries({ queryKey: ['directory'] });
+    },
+  });
+}
+
 export function useDirectory<T extends DirectoryTab>(tab: T, params: DirectoryParams) {
-  type Item = T extends 'projects' ? DirectoryProject : DirectoryMaker;
+  type Item = T extends 'makers' ? DirectoryMaker : DirectoryProject;
   return useInfiniteQuery({
     queryKey: ['directory', tab, params],
     queryFn: ({ pageParam }) => {
       const qs = new URLSearchParams({ sort: params.sort, page: String(pageParam) });
-      if (params.q) qs.set('q', params.q);
+      if (params.q && tab !== 'featured') qs.set('q', params.q);
       if (params.kind && tab === 'projects') qs.set('kind', params.kind);
+      if (directoryBust) qs.set('v', String(directoryBust));
       return api<DirectoryPage<Item>>(`/directory/${tab}?${qs}`);
     },
     initialPageParam: 1,

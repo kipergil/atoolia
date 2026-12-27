@@ -62,6 +62,9 @@ export interface ProjectRow {
   featured: boolean;
   /** Per-project directory switch; null/absent means listed. */
   listed?: boolean | null;
+  /** Admin pick for the home page's Featured tab. Members never write it. */
+  home_pick?: boolean | null;
+  home_pick_at?: string | null;
   feedback_enabled: boolean;
   sort_order: number | null;
   date_created: string | null;
@@ -126,7 +129,7 @@ const F = {
   projects: [
     'id', 'owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url',
     'embed_url', 'embed_enabled', 'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at',
-    'featured', 'listed', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated',
+    'featured', 'listed', 'home_pick', 'home_pick_at', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated',
   ],
   categories: ['id', 'owner', 'name', 'slug', 'sort_order'],
   projectCategories: ['id', 'project', 'category'],
@@ -256,7 +259,7 @@ export class Storage {
    * Published projects of the given members that are not switched off for the
    * directory (null counts as listed). `q` matches title or summary.
    */
-  listDirectoryProjects(opts: { owners: string[]; q?: string; kind?: string; sort: string[]; limit: number; offset?: number }) {
+  listDirectoryProjects(opts: { owners: string[]; q?: string; kind?: string; picked?: boolean; sort: string[]; limit: number; offset?: number }) {
     if (!opts.owners.length) return Promise.resolve([] as ProjectRow[]);
     const clauses: Filter[] = [
       { owner: { _in: opts.owners } },
@@ -264,6 +267,7 @@ export class Storage {
       { _or: [{ listed: { _eq: true } }, { listed: { _null: true } }] },
     ];
     if (opts.kind) clauses.push({ kind: { _eq: opts.kind } });
+    if (opts.picked) clauses.push({ home_pick: { _eq: true } });
     if (opts.q) clauses.push({ _or: [{ title: { _icontains: opts.q } }, { summary: { _icontains: opts.q } }] });
     return this.list<ProjectRow>(C.projects, F.projects, { filter: { _and: clauses }, sort: opts.sort, limit: opts.limit, offset: opts.offset });
   }

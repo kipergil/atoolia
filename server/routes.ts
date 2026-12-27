@@ -30,7 +30,7 @@ import { checkEmbeddable } from './lib/embed-check';
 import { timingSafeEqual } from 'node:crypto';
 import type { ScreenshotProvider } from './lib/screenshot';
 import { billingEnabled, createCheckoutUrl, createPortalUrl, type BillingConfig } from './services/billing';
-import { directoryMakers, directoryProjects } from './services/directory';
+import { directoryFeatured, directoryMakers, directoryProjects, setHomePick } from './services/directory';
 import { AppError, notFound } from './services/errors';
 import * as feedback from './services/feedback';
 import { importLinks, type MetaFetcher } from './services/import';
@@ -137,6 +137,14 @@ export function apiRouter(deps: RouteDeps): Router {
     '/directory/projects',
     h(async (req, res) => {
       const page = await directoryProjects(storage, parse(directoryQuerySchema, req.query));
+      directoryCache(res);
+      res.json(page);
+    }),
+  );
+  router.get(
+    '/directory/featured',
+    h(async (req, res) => {
+      const page = await directoryFeatured(storage, parse(directoryQuerySchema, req.query));
       directoryCache(res);
       res.json(page);
     }),
@@ -263,6 +271,15 @@ export function apiRouter(deps: RouteDeps): Router {
       const row = await queueScreenshot(storage, user, idParam(req));
       deps.background(captureScreenshot(storage, deps.screenshots, row));
       res.status(202).json(await projects.projectDetail(storage, row));
+    }),
+  );
+  // ---- admin -------------------------------------------------------------------------
+  router.put(
+    '/admin/projects/:id/home-pick',
+    writeLimit,
+    h(async (req, res) => {
+      const { picked } = parse(z.object({ picked: z.boolean() }), req.body);
+      res.json(await setHomePick(storage, await member(req), idParam(req), picked));
     }),
   );
   router.get(
