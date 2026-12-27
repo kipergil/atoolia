@@ -75,8 +75,9 @@ export function contentSecurityPolicy(config: Pick<AppConfig, 'clerkPublishableK
       formAction: ["'self'"],
       frameAncestors: ["'self'"],
       // Clerk loads its bundle from the instance's frontend host and uses Turnstile for bot checks.
-      scriptSrc: ["'self'", ...clerkOrigin, 'https://challenges.cloudflare.com', ...(config.isDev ? ["'unsafe-inline'", "'unsafe-eval'"] : [])],
-      connectSrc: ["'self'", ...clerkOrigin, 'https://clerk-telemetry.com', ...(config.isDev ? ['ws:', 'wss:'] : [])],
+      // Production instances also run Clerk's bot protection from *.protect.clerk.com.
+      scriptSrc: ["'self'", ...clerkOrigin, 'https://challenges.cloudflare.com', 'https://*.protect.clerk.com', ...(config.isDev ? ["'unsafe-inline'", "'unsafe-eval'"] : [])],
+      connectSrc: ["'self'", ...clerkOrigin, 'https://clerk-telemetry.com', 'https://*.protect.clerk.com', ...(config.isDev ? ['ws:', 'wss:'] : [])],
       imgSrc: ["'self'", 'data:', 'blob:', 'https://img.clerk.com'],
       styleSrc: ["'self'", "'unsafe-inline'"],
       fontSrc: ["'self'", 'data:'],

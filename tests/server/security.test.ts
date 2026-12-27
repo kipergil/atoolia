@@ -74,6 +74,14 @@ describe('content security policy', () => {
     expect(csp.scriptSrc).not.toContain("'unsafe-inline'");
     expect(csp.objectSrc).toEqual(["'none'"]);
   });
+
+  it("allows a production instance's frontend host and Clerk's bot protection", () => {
+    const pk = 'pk_live_' + Buffer.from('clerk.example.com$').toString('base64');
+    const csp = contentSecurityPolicy({ clerkPublishableKey: pk, isDev: false }).directives;
+    expect(csp.scriptSrc).toEqual(expect.arrayContaining(['https://clerk.example.com', 'https://*.protect.clerk.com']));
+    expect(csp.connectSrc).toEqual(expect.arrayContaining(['https://clerk.example.com', 'https://*.protect.clerk.com']));
+  });
+
   it('ignores a malformed key rather than emitting a broken source', () => {
     expect(clerkFrontendHost('pk_test_' + Buffer.from('evil.com; script-src *$').toString('base64'))).toBeNull();
   });

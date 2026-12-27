@@ -66,6 +66,7 @@ npm run directus:backfill:default-categories   # gives the starter categories to
 Then, once per environment:
 
 - **Clerk** → Webhooks → add `https://<APP_URL>/api/webhooks/clerk`, events `user.created`, `user.updated`, `user.deleted`. Enable Google under SSO connections.
+- **Clerk instances:** Vercel *Production* uses the Clerk **production** instance (`pk_live_…`, served from `clerk.atoolia.com`, DNS records on Vercel DNS); Vercel *Preview* and local dev use the **development** instance (`pk_test_…`). Production keys only work on the production domain. Users do not move between instances: an account created in one has a different Clerk id in the other, so an existing member is moved by pointing `vitrin_users.external_user_id` at their new id. Production Google sign-in needs your own Google OAuth client (Clerk dashboard → SSO connections → Google, redirect URI from that page); without it, keep Google switched off in production.
 - **Stripe** → create a recurring Price for Pro (`STRIPE_PRICE_PRO`), enable the Billing Portal, add a webhook to `https://<APP_URL>/api/webhooks/stripe` with `checkout.session.completed` and `customer.subscription.created/updated/deleted`.
 
 ## Deploy (Vercel)
