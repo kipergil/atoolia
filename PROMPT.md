@@ -1,4 +1,4 @@
-IDEA: Vitrin — a portfolio management app where each member gets one public page (/u/<username>) to show the apps, scripts, widgets and dashboards they have built, embed them live in an iframe (e.g. a Power BI dashboard), organise them with their own categories, and collect feedback from visitors, who can search, filter and sort the page.
+IDEA: Atoolia (from the French "atelier"; first built under the working name Vitrin, which internal Directus names still carry) — a portfolio management app where each member gets one public page (/u/<username>) to show the apps, scripts, widgets and dashboards they have built, embed them live in an iframe (e.g. a Power BI dashboard), organise them with their own categories, and collect feedback from visitors, who can search, filter and sort the page.
 
 Build this as a production web app. The architecture below is settled — do not propose alternatives, do not swap libraries, and do not ask me to confirm any of it. The product is specified below too; ask me only if something in PRODUCT contradicts itself. Decide everything else yourself and tell me the decisions in one short list at the end.
 

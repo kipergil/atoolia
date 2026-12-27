@@ -10,7 +10,7 @@ describe('the shared message', () => {
     const m = shareMessage(project);
     expect(m.text).toBe('I wanted to share “Sales Board” by Ada Lovelace with you. I think you’ll find it useful.\n\nWeekly numbers & trends, in one view');
     expect(m.subject).toBe('Sales Board: worth a look');
-    expect(shareMessage(profile).text).toBe('I wanted to share Ada Lovelace’s portfolio on Vitrin with you. Their apps and tools are worth a look.\n\nEngines and dashboards');
+    expect(shareMessage(profile).text).toBe('I wanted to share Ada Lovelace’s portfolio on Atoolia with you. Their apps and tools are worth a look.\n\nEngines and dashboards');
   });
 
   it('leaves the description out when there is none', () => {

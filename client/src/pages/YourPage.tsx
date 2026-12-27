@@ -125,10 +125,10 @@ export default function YourPage() {
         </ToggleRow>
         <ToggleRow
           id="yp-listed"
-          label="List in the Vitrin directory"
+          label="List in the Atoolia directory"
           hint={
             draft.isPublic
-              ? 'Your page and its published projects appear on the Vitrin home page and in search engines. Off: reachable only by its link.'
+              ? 'Your page and its published projects appear on the Atoolia home page and in search engines. Off: reachable only by its link.'
               : 'Make the page public first.'
           }
         >

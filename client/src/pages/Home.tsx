@@ -103,7 +103,7 @@ export default function Home() {
 
       <main>
         <section className="container pb-6 pt-8 sm:pt-14">
-          <p className="eyebrow">The window for app builders</p>
+          <p className="eyebrow">The atelier for app builders</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] sm:text-6xl">
             Find what people are <em className="bg-accent px-2 not-italic text-accent-foreground">building</em>.
           </h1>
@@ -374,6 +374,9 @@ function ForMakers() {
       <section className="border-y bg-card">
         <div className="container py-16">
           <p className="eyebrow">Show your own work</p>
+          <p className="mt-3 max-w-2xl text-muted-foreground">
+            <span className="font-semibold text-foreground">Atoolia</span> comes from the French <em>atelier</em>: the workshop where things are made, and shown. Here it is yours, online.
+          </p>
           <div className="mt-8 grid gap-10 md:grid-cols-3">
             {FEATURES.map((f) => (
               <div key={f.title}>

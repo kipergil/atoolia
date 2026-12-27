@@ -1,4 +1,8 @@
-# Vitrin
+# Atoolia
+
+*Atoolia* comes from the French *atelier*: the workshop where things are made, and shown. Public address: https://atoolia.com.
+
+> The app was first built as "Vitrin". Internal names keep that word on purpose: Directus collections (`vitrin_*`), the `vitrin` folder, the **Vitrin Service** policy and role, and the repository. Renaming them would mean a data migration on the shared Directus for no visible gain.
 
 A portfolio management app: every member gets a public page at `/u/<username>` to show the apps, scripts, widgets and dashboards they have built — with links, repos, cover images, screenshots, their own categories, live iframe embeds (Power BI and friends), social links, and a feedback inbox. Visitors can search, filter and sort.
 

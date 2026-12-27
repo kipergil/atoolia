@@ -4,7 +4,7 @@ import type { ProjectSort } from './enums';
 
 const RESERVED_USERNAMES = new Set([
   'admin', 'api', 'app', 'dashboard', 'u', 'sign-in', 'sign-up', 'pricing', 'settings', 'help', 'about',
-  'vitrin', 'support', 'static', 'assets', 'new', 'edit', 'me', 'null', 'undefined',
+  'vitrin', 'atoolia', 'atelier', 'support', 'static', 'assets', 'new', 'edit', 'me', 'null', 'undefined',
 ]);
 
 export function isReservedUsername(username: string): boolean {

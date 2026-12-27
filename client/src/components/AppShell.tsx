@@ -14,7 +14,7 @@ export function Wordmark({ className }: { className?: string }) {
       <span aria-hidden className="grid h-6 w-6 place-items-center rounded-[5px] bg-foreground">
         <span className="h-3 w-3 rounded-[2px] bg-accent" />
       </span>
-      Vitrin
+      Atoolia
     </Link>
   );
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { decodeEntities, fetchPageMeta, parsePageMeta } from '../../server/lib/page-meta';
 import { escapeHtml, injectMeta } from '../../server/lib/html';
@@ -92,7 +93,7 @@ describe('fetching a project page', () => {
 });
 
 describe('share-page tags', () => {
-  const shell = '<html><head><meta charset="utf-8" /><title>Vitrin</title></head><body><div id="root"></div></body></html>';
+  const shell = '<html><head><meta charset="utf-8" /><title>Atoolia</title></head><body><div id="root"></div></body></html>';
 
   it.each(["Cost $' and $&", 'Before $` after', 'Price $$5 and $1'])('keeps a title containing %s exactly as typed', (title) => {
     const out = injectMeta(shell, { title, description: `About ${title}`, url: 'https://vitrin.test/u/a' });
@@ -103,5 +104,17 @@ describe('share-page tags', () => {
     expect(out.match(/<\/head>/g)).toHaveLength(1);
     expect(out.match(/<title>/g)).toHaveLength(1);
     expect(out.endsWith('<body><div id="root"></div></body></html>')).toBe(true);
+  });
+
+  it('replaces the shell\'s default SEO tags, so a shared page carries one title and one description', () => {
+    const shell = readFileSync(new URL('../../client/index.html', import.meta.url), 'utf8');
+    expect(shell).toContain('<title>Atoolia');
+    const out = injectMeta(shell, { title: 'Ada — Atoolia', description: 'Dashboards by Ada', url: 'https://atoolia.com/u/ada' });
+    for (const tag of [/<title>/g, /name="description"/g, /property="og:title"/g, /property="og:description"/g, /name="twitter:card"/g]) {
+      expect(out.match(tag)).toHaveLength(1);
+    }
+    expect(out).toContain('<title>Ada — Atoolia</title>');
+    expect(out).not.toContain('your atelier, online');
+    expect(out).toContain('<meta property="og:site_name" content="Atoolia" />');
   });
 });

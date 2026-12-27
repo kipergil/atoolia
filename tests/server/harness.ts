@@ -37,7 +37,7 @@ export function createHarness(
     auth: headerAuth(),
     stripe: opts.stripe ?? null,
     config: { appUrl: 'https://vitrin.test', isDev: false, rateLimits: false, ...opts.config },
-    indexHtml: async () => '<!doctype html><html><head><title>Vitrin</title></head><body><div id="root"></div></body></html>',
+    indexHtml: async () => '<!doctype html><html><head><title>Atoolia</title></head><body><div id="root"></div></body></html>',
     screenshots: opts.screenshots ?? null,
     fetchMeta: opts.fetchMeta ?? (async (url) => ({ url, title: null, description: null, error: 'No network in tests' })),
     background: (task) => void tasks.push(task),

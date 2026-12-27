@@ -244,7 +244,7 @@ export default function ProjectEditor({ id }: { id: string }) {
           label="Show in the directory"
           hint={
             me.data?.profile.listed
-              ? 'While published, it appears on the Vitrin home page for anyone browsing.'
+              ? 'While published, it appears on the Atoolia home page for anyone browsing.'
               : 'Takes effect once you list your page under “Your page”.'
           }
         >

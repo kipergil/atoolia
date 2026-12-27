@@ -167,7 +167,7 @@ export async function uploadImage(storage: Storage, user: UserRow, file: Incomin
   const kind = sniffImage(file.buffer);
   if (!kind) throw badRequest('Upload a PNG, JPEG, WebP or GIF image. SVG is not accepted.');
   await quota.assertCanUpload(storage, user, file.size);
-  return storage.uploadImage(user.id, file.buffer, `vitrin-${Date.now()}.${kind.extension}`, kind.mime);
+  return storage.uploadImage(user.id, file.buffer, `atoolia-${Date.now()}.${kind.extension}`, kind.mime);
 }
 
 export async function addScreenshot(storage: Storage, user: UserRow, projectId: string, file: IncomingFile | undefined): Promise<Screenshot> {

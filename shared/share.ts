@@ -27,12 +27,12 @@ export function shareMessage(s: ShareSubject): ShareMessage {
   const intention =
     s.kind === 'project'
       ? `I wanted to share “${s.title}”${s.maker ? ` by ${s.maker}` : ''} with you. I think you’ll find it useful.`
-      : `I wanted to share ${s.title}’s portfolio on Vitrin with you. Their apps and tools are worth a look.`;
+      : `I wanted to share ${s.title}’s portfolio on Atoolia with you. Their apps and tools are worth a look.`;
   const description = s.description?.trim() ? clipText(s.description.trim(), 280) : null;
   const text = description ? `${intention}\n\n${description}` : intention;
-  const lead = s.kind === 'project' ? `Worth a look: “${s.title}”` : `Worth a look: ${s.title}’s portfolio on Vitrin`;
+  const lead = s.kind === 'project' ? `Worth a look: “${s.title}”` : `Worth a look: ${s.title}’s portfolio on Atoolia`;
   const shortText = description ? clipText(`${lead} — ${description}`, 230) : clipText(lead, 230);
-  const subject = s.kind === 'project' ? `${s.title}: worth a look` : `${s.title} on Vitrin`;
+  const subject = s.kind === 'project' ? `${s.title}: worth a look` : `${s.title} on Atoolia`;
   return { subject, text, shortText };
 }
 

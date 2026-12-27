@@ -24,4 +24,4 @@ app.use(async (req, res, next) => {
 });
 
 const port = Number(process.env.PORT ?? 5000);
-app.listen(port, () => console.log(`Vitrin dev server on http://localhost:${port}`));
+app.listen(port, () => console.log(`Atoolia dev server on http://localhost:${port}`));

@@ -44,7 +44,7 @@ export function DirectoryBack() {
   );
 }
 
-/** Frame for a member's public pages: applies their accent; on Free pages, the Vitrin invitation. */
+/** Frame for a member's public pages: applies their accent; on Free pages, the Atoolia invitation. */
 export function PublicFrame({ accent, invite = true, seed = '', children }: { accent: string; invite?: boolean; seed?: string; children: ReactNode }) {
   return (
     <div data-accent={accent} className="flex min-h-dvh flex-col">
@@ -205,7 +205,7 @@ export function MissingPage({ title, body }: { title: string; body: string }) {
         <h1 className="mt-3 text-4xl font-semibold">{title}</h1>
         <p className="mt-3 text-muted-foreground">{body}</p>
         <Link href="/" className="mt-6 inline-block font-medium underline underline-offset-4 hover:text-primary">
-          Back to Vitrin
+          Back to Atoolia
         </Link>
       </div>
     </div>

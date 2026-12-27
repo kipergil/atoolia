@@ -41,7 +41,7 @@ export async function captureScreenshot(storage: Storage, provider: ScreenshotPr
   let fileId: string;
   try {
     const shot = await provider(row.project_url);
-    fileId = await storage.uploadSystemImage(shot.bytes, `vitrin-auto-${row.id}.${shot.kind.extension}`, shot.kind.mime);
+    fileId = await storage.uploadSystemImage(shot.bytes, `atoolia-auto-${row.id}.${shot.kind.extension}`, shot.kind.mime);
   } catch (error) {
     // Rate-limited: the project stays queued and the next kick or sweep takes it.
     if (error instanceof ScreenshotError && error.busy) {

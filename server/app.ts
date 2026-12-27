@@ -152,8 +152,8 @@ export function buildApp(deps: AppDeps): Express {
         const listed = (await storage.getProfileByUsername(page.profile.username))?.listed === true;
         return {
           noindex: !listed,
-          title: `${page.profile.displayName} — Vitrin`,
-          description: page.profile.headline ?? page.profile.bio?.slice(0, 180) ?? `Projects by ${page.profile.displayName}`,
+          title: `${page.profile.displayName} — Atoolia`,
+          description: page.profile.headline ?? page.profile.bio?.slice(0, 180) ?? `Projects by ${page.profile.displayName} on Atoolia`,
           url: `${config.appUrl}/u/${page.profile.username}`,
           image: image(page.profile.avatar),
         };
@@ -167,7 +167,7 @@ export function buildApp(deps: AppDeps): Express {
         return {
           noindex: !listed || !page.project.listed,
           title: `${page.project.title} — ${page.profile.displayName}`,
-          description: page.project.summary ?? `A project by ${page.profile.displayName}`,
+          description: page.project.summary ?? `A project by ${page.profile.displayName} on Atoolia`,
           url: `${config.appUrl}/u/${page.profile.username}/${page.project.slug}`,
           image: image(displayImage(page.project)),
         };

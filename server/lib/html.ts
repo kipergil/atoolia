@@ -1,4 +1,4 @@
-/** Share/SEO routes: the SPA shell with real <title> and Open Graph tags injected server-side. */
+/** Share/SEO routes: the SPA shell with real <title> and Open Graph tags injected server-side, in place of the shell's defaults. */
 export interface PageMeta {
   title: string;
   description: string;
@@ -29,5 +29,7 @@ export function injectMeta(html: string, meta: PageMeta): string {
   ].join('\n    ');
   // A replacer function, not a string: user text can contain $&, $' or $`,
   // which a replacement string would expand into the matched </head>.
-  return html.replace(/<title>[\s\S]*?<\/title>/i, '').replace('</head>', () => `    ${tags}\n  </head>`);
+  // The shell's default tags sit between seo markers; drop them so a page carries one set.
+  const bare = html.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->\s*/i, '').replace(/<title>[\s\S]*?<\/title>/i, '');
+  return bare.replace('</head>', () => `    ${tags}\n  </head>`);
 }

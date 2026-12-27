@@ -31,7 +31,7 @@ export async function checkEmbeddable(
   const parsed = parseEmbedInput(input);
   if (!parsed) return { url: input, embeddable: false, reason: 'Paste an https:// URL or an <iframe> embed snippet.' };
   try {
-    const result = await fetchPublic(parsed, deps, { userAgent: 'VitrinEmbedCheck/1.0' });
+    const result = await fetchPublic(parsed, deps, { userAgent: 'AtooliaEmbedCheck/1.0' });
     if ('tooManyRedirects' in result) return { url: parsed, embeddable: false, reason: 'Too many redirects.' };
     await result.response.body?.cancel().catch(() => undefined);
     return { url: parsed, ...framingVerdict(result.response.headers) };

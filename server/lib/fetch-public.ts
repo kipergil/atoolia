@@ -23,7 +23,7 @@ export async function fetchPublic(
       method: 'GET',
       redirect: 'manual',
       signal: AbortSignal.timeout(opts.timeoutMs ?? 6000),
-      headers: { 'user-agent': opts.userAgent ?? 'Vitrin/1.0 (+link preview)', accept: opts.accept ?? 'text/html,*/*' },
+      headers: { 'user-agent': opts.userAgent ?? 'Atoolia/1.0 (+link preview)', accept: opts.accept ?? 'text/html,*/*' },
     });
     const location = response.headers.get('location');
     if (response.status >= 300 && response.status < 400 && location) {
