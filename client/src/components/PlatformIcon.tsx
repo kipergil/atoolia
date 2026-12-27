@@ -1,4 +1,4 @@
-import { AtSign, Cloud, Github, Gitlab, Globe, Instagram, Link2, Linkedin, Mail, MessageCircle, Twitter, Youtube, type LucideIcon } from 'lucide-react';
+import { AtSign, Cloud, Coffee, CupSoda, Github, Gitlab, Globe, Instagram, Link2, Linkedin, Mail, MessageCircle, Twitter, Youtube, type LucideIcon } from 'lucide-react';
 import type { LinkPlatform } from '@shared/enums';
 
 const ICONS: Record<LinkPlatform, LucideIcon> = {
@@ -12,6 +12,8 @@ const ICONS: Record<LinkPlatform, LucideIcon> = {
   mastodon: AtSign,
   bluesky: Cloud,
   discord: MessageCircle,
+  kofi: Coffee,
+  buymeacoffee: CupSoda,
   email: Mail,
   other: Link2,
 };

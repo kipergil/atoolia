@@ -40,7 +40,7 @@ export const ScreenshotStatus = defineEnum(['pending', 'ready', 'failed', 'skipp
 export type ScreenshotStatus = (typeof ScreenshotStatus.values)[number];
 
 export const LinkPlatform = defineEnum(
-  ['website', 'github', 'gitlab', 'x', 'linkedin', 'youtube', 'instagram', 'mastodon', 'bluesky', 'discord', 'email', 'other'],
+  ['website', 'github', 'gitlab', 'x', 'linkedin', 'youtube', 'instagram', 'mastodon', 'bluesky', 'discord', 'kofi', 'buymeacoffee', 'email', 'other'],
   {
     website: 'Website',
     github: 'GitHub',
@@ -52,6 +52,8 @@ export const LinkPlatform = defineEnum(
     mastodon: 'Mastodon',
     bluesky: 'Bluesky',
     discord: 'Discord',
+    kofi: 'Ko-fi',
+    buymeacoffee: 'Buy Me a Coffee',
     email: 'Email',
     other: 'Other',
   },

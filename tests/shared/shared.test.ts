@@ -168,6 +168,10 @@ describe('resolveSocialLink', () => {
     ['bluesky', 'ada', 'https://bsky.app/profile/ada.bsky.social'],
     ['bluesky', '@ada.example.com', 'https://bsky.app/profile/ada.example.com'],
     ['discord', 'aBc123', 'https://discord.gg/aBc123'],
+    ['kofi', '@ada_codes', 'https://ko-fi.com/ada_codes'],
+    ['kofi', 'ko-fi.com/ada', 'https://ko-fi.com/ada'],
+    ['buymeacoffee', 'ada-lovelace', 'https://buymeacoffee.com/ada-lovelace'],
+    ['buymeacoffee', 'https://www.buymeacoffee.com/ada', 'https://www.buymeacoffee.com/ada'],
     ['email', 'ada@example.com', 'mailto:ada@example.com'],
     ['website', 'example.com', 'https://example.com/'],
     ['x', 'https://x.com/ada', 'https://x.com/ada'],
@@ -182,6 +186,7 @@ describe('resolveSocialLink', () => {
     ['x', 'not a handle'],
     ['x', '@this_handle_is_too_long'],
     ['mastodon', '@ada'],
+    ['kofi', '@ada-lovelace'],
     ['email', 'ada'],
     ['github', ''],
   ] as const)('%s "%s" is refused', (platform, input) => {

@@ -21,7 +21,7 @@ export const PRICING: PricingPlan[] = [
   {
     tier: 'free',
     name: 'Free',
-    price: '$0',
+    price: '£0',
     cadence: 'forever',
     tagline: 'A public page for the handful of things you are proudest of.',
     features: [
@@ -36,7 +36,7 @@ export const PRICING: PricingPlan[] = [
   {
     tier: 'pro',
     name: 'Pro',
-    price: '$6',
+    price: '£3',
     cadence: 'per month',
     tagline: 'Everything you build, embedded live, under your own colours.',
     features: [

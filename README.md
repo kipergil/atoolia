@@ -119,7 +119,7 @@ whose own `listed` is not false. The same switch drives search engines: an unlis
 
 ## Plans
 
-| | Free | Pro ($6/mo) |
+| | Free | Pro (£3/mo) |
 | --- | --- | --- |
 | Projects | 6 | 100 |
 | Categories (7 seeded for every new member) | 10 | 30 |

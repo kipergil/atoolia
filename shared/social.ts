@@ -8,6 +8,8 @@ import type { LinkPlatform } from './enums';
  *   x         "@ada"                                   → https://x.com/ada
  *   mastodon  "@ada@hachyderm.io"                      → https://hachyderm.io/@ada
  *   bluesky   "ada" / "ada.bsky.social"                → https://bsky.app/profile/ada.bsky.social
+ *   kofi      "@ada"                                   → https://ko-fi.com/ada
+ *   buymeacoffee "ada"                                 → https://buymeacoffee.com/ada
  *   email     "ada@example.com"                        → mailto:ada@example.com
  *
  * Returns null when the text is neither a usable link nor a valid handle for
@@ -68,6 +70,8 @@ export const SOCIAL_PLACEHOLDER: Record<LinkPlatform, string> = {
   mastodon: '@you@instance.social',
   bluesky: 'you.bsky.social',
   discord: 'invite code or URL',
+  kofi: '@username or URL',
+  buymeacoffee: '@username or URL',
   email: 'you@example.com',
   other: 'https://',
 };
@@ -118,6 +122,8 @@ const HANDLES: Partial<Record<LinkPlatform, (value: string) => string | null>> =
     if (/^[a-z0-9-]{1,63}$/.test(h)) return `https://bsky.app/profile/${h}.bsky.social`;
     return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(h) ? `https://bsky.app/profile/${h}` : null;
   },
+  kofi: simple(/^\w{1,50}$/, (h) => `https://ko-fi.com/${h}`),
+  buymeacoffee: simple(/^[\w-]{1,50}$/, (h) => `https://buymeacoffee.com/${h}`),
   discord: (v) => {
     const h = strip(v);
     return /^[\w-]{2,32}$/.test(h) ? `https://discord.gg/${h}` : null;
