@@ -211,9 +211,9 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
   const fake = new FakeDirectus();
   const def = (collection: string, fields: string[], extra: { unique?: string[]; defaults?: Row } = {}) =>
     fake.define(collection, fields.filter((f) => !(opts.without?.[collection] ?? []).includes(f)), extra);
-  def('vitrin_users', ['external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id', 'date_created'], {
+  def('vitrin_users', ['external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id', 'curated', 'claimed_at', 'date_created'], {
     unique: ['external_user_id'],
-    defaults: { tier: 'free', is_admin: false },
+    defaults: { tier: 'free', is_admin: false, curated: false, claimed_at: null },
   });
   def('vitrin_profiles', ['owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'], {
     unique: ['owner', 'username'],
@@ -232,5 +232,9 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
   def('vitrin_links', ['owner', 'project', 'platform', 'url', 'label', 'sort_order']);
   def('vitrin_feedback', ['owner', 'project', 'author_name', 'author_email', 'rating', 'message', 'status', 'date_created'], { defaults: { status: 'new' } });
   def('vitrin_uploads', ['owner', 'file', 'date_created']);
+  def('vitrin_claims', ['account', 'token_hash', 'email', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'created_by', 'date_created'], {
+    unique: ['token_hash'],
+    defaults: { email: null, used_at: null, used_by: null, revoked_at: null },
+  });
   return fake;
 }

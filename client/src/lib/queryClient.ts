@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { ApiError } from '@shared/types';
+import { managedPage } from './curation';
 
 /** Every request goes to our own Express API. The browser never talks to Directus. */
 
@@ -22,6 +23,9 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const headers: Record<string, string> = {};
   const token = getToken ? await getToken().catch(() => null) : null;
   if (token) headers.Authorization = `Bearer ${token}`;
+  // An admin managing a curated page: the server checks they may, on every call.
+  const managing = token ? managedPage() : null;
+  if (managing) headers['x-act-as'] = managing.accountId;
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(`/api${path}`, {
     method: init.method ?? 'GET',

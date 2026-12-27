@@ -166,3 +166,28 @@ export const directoryQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(200).catch(1).default(1),
 });
 export type DirectoryQuery = z.infer<typeof directoryQuerySchema>;
+
+// ---- curated pages and claim links ------------------------------------------------------
+
+export const curatedCreateSchema = z.object({
+  displayName: z.string().trim().min(1, 'Add a name').max(80),
+  username: usernameSchema,
+});
+
+/** The optional email lock; empty means anyone holding the link may claim. */
+export const claimLinkSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .optional()
+    .transform((v) => v || undefined)
+    .pipe(z.string().email('Enter a valid email').optional()),
+  days: z.coerce.number().int().min(1).max(90).default(30),
+});
+
+/** A claim token travels in a request body, never in a URL the server logs. */
+export const claimTokenSchema = z.object({ token: z.string().trim().min(20).max(200) });
+
+export const CLAIM_LINK_DAYS = 30;

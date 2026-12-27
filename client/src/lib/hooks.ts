@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Category, DirectoryMaker, DirectoryPage, DirectoryProject, EmbedCheck, ImportResult, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
+  Category, ClaimCheck, CuratedPage, DirectoryMaker, DirectoryPage, DirectoryProject, EmbedCheck, ImportResult, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
 } from '@shared/types';
 import type { FeedbackStatus } from '@shared/enums';
 import { api } from './queryClient';
@@ -68,6 +68,51 @@ export interface DirectoryParams {
 let directoryBust = 0;
 
 /** The public directory, a page at a time ("Load more"). Earlier results stay on screen while a new search loads. */
+/** Admins only: curated pages and their claim links. */
+export function useCuratedPages(enabled: boolean) {
+  return useQuery({ queryKey: ['admin', 'curated'], queryFn: () => api<CuratedPage[]>('/admin/curated'), enabled });
+}
+export function useCreateCuratedPage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { displayName: string; username: string }) => api<{ accountId: string; username: string }>('/admin/curated', { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'curated'] }),
+  });
+}
+export function useClaimLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ accountId, email }: { accountId: string; email?: string }) =>
+      api<{ url: string; expiresAt: string }>(`/admin/curated/${accountId}/link`, { method: 'POST', body: email ? { email } : {} }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'curated'] }),
+  });
+}
+export function useRevokeClaimLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId: string) => api<void>(`/admin/curated/${accountId}/link`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'curated'] }),
+  });
+}
+
+/** Whose page a claim link is for. A POST, so the token never sits in a URL. */
+export function useClaimCheck(token: string | null) {
+  return useQuery({
+    queryKey: ['claim', token],
+    queryFn: () => api<ClaimCheck>('/claims/check', { method: 'POST', body: { token } }),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+export function useRedeemClaim() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) => api<{ username: string }>('/claims/redeem', { method: 'POST', body: { token } }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
 /** Admins only: put a project on (or take it off) the home page's Featured tab. */
 export function useHomePick() {
   const qc = useQueryClient();

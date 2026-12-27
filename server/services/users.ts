@@ -6,6 +6,8 @@ export interface Identity {
   externalId: string;
   email: string | null;
   name: string | null;
+  /** The primary email has been verified at Clerk. Needed to redeem an email-locked claim link. */
+  emailVerified?: boolean;
 }
 
 /**

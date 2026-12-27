@@ -100,6 +100,33 @@ export interface Me {
   usage: Usage;
   profile: Profile;
   billingEnabled: boolean;
+  /** An admin is managing this curated page on the owner's behalf; billing is off while they do. */
+  managing: boolean;
+  /** Set up by an admin and not yet claimed. */
+  curated: boolean;
+}
+
+export type CuratedStatus = 'no_link' | 'link_open' | 'link_expired' | 'claimed';
+
+/** A curated page, as the admin list shows it. Never carries a token. */
+export interface CuratedPage {
+  accountId: string;
+  username: string;
+  displayName: string;
+  tier: Tier;
+  projectCount: number;
+  status: CuratedStatus;
+  /** The email an open link is locked to, if any. */
+  lockedTo: string | null;
+  expiresAt: string | null;
+  claimedAt: string | null;
+}
+
+/** What a visitor holding a claim link may learn before signing in. */
+export interface ClaimCheck {
+  username: string;
+  displayName: string;
+  emailLocked: boolean;
 }
 
 export interface PublicPortfolio {

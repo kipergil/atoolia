@@ -26,13 +26,13 @@ interface ClerkUserLike {
   lastName?: string | null;
   username?: string | null;
   primaryEmailAddressId?: string | null;
-  emailAddresses?: { id: string; emailAddress: string }[];
+  emailAddresses?: { id: string; emailAddress: string; verification?: { status?: string | null } | null }[];
 }
 
 export function identityFromClerkUser(u: ClerkUserLike): Identity {
   const email = u.emailAddresses?.find((e) => e.id === u.primaryEmailAddressId) ?? u.emailAddresses?.[0];
   const name = [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.username || null;
-  return { externalId: u.id, email: email?.emailAddress ?? null, name };
+  return { externalId: u.id, email: email?.emailAddress ?? null, name, emailVerified: email?.verification?.status === 'verified' };
 }
 
 const CACHE = Symbol('vitrin.currentUser');
@@ -62,5 +62,11 @@ export function createAuthHelpers(storage: Storage, provider: AuthProvider) {
     next();
   };
 
-  return { isAuthenticated, getCurrentUser };
+  /** Fresh from Clerk, not the stored row: used where the verified email decides (claim links). */
+  async function currentIdentity(req: Request): Promise<Identity | null> {
+    const userId = provider.userId(req);
+    return userId ? provider.identity(userId) : null;
+  }
+
+  return { isAuthenticated, getCurrentUser, currentIdentity };
 }

@@ -49,6 +49,8 @@ export const COLLECTIONS: CollectionDef[] = [
     selectField('tier', Tier.options, { default: 'free', note: 'Written only by the Stripe webhook' }),
     booleanField('is_admin', false),
     textField('stripe_customer_id'),
+    booleanField('curated', false, { note: 'Set up by an admin and not yet claimed by its owner' }),
+    timestampField('claimed_at', { note: 'When the owner claimed this curated page' }),
     dateCreatedField(),
     dateUpdatedField(),
   ]),
@@ -134,6 +136,18 @@ export const COLLECTIONS: CollectionDef[] = [
     integerField('rating'),
     longTextField('message', { required: true }),
     selectField('status', FeedbackStatus.options, { default: 'new', required: true }),
+    dateCreatedField(),
+  ]),
+
+  collection('vitrin_claims', { icon: 'key', note: 'One-time links that let an owner claim a curated page. Only a hash of each token is kept.' }, [
+    m2o('account', 'vitrin_users', { required: true }),
+    textField('token_hash', { required: true, unique: true, note: 'SHA-256 of the link token; the token itself is never stored' }),
+    textField('email', { note: 'Optional lock: only this verified email may claim' }),
+    timestampField('expires_at'),
+    timestampField('used_at'),
+    textField('used_by', { note: 'Clerk id that claimed it' }),
+    timestampField('revoked_at'),
+    m2o('created_by', 'vitrin_users'),
     dateCreatedField(),
   ]),
 

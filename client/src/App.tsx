@@ -6,6 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SignInCard, SignUpCard, useSession } from '@/lib/auth';
 import Billing from '@/pages/Billing';
 import Categories from '@/pages/Categories';
+import Claim from '@/pages/Claim';
+import Curated from '@/pages/Curated';
 import Dashboard from '@/pages/Dashboard';
 import Preview from '@/pages/Preview';
 import FeedbackInbox from '@/pages/FeedbackInbox';
@@ -88,6 +90,12 @@ export default function App() {
       <Route path="/dashboard/feedback">
         <Members>
           <FeedbackInbox />
+        </Members>
+      </Route>
+      <Route path="/claim" component={Claim} />
+      <Route path="/dashboard/curated">
+        <Members>
+          <Curated />
         </Members>
       </Route>
       <Route path="/dashboard/billing">

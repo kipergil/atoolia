@@ -17,6 +17,7 @@
 export const OPTIONAL_FIELDS: Record<string, string[]> = {
   vitrin_projects: ['embed_height', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'listed', 'home_pick', 'home_pick_at'],
   vitrin_profiles: ['layout', 'listed'],
+  vitrin_users: ['curated', 'claimed_at'],
 };
 
 export const PROBE_TTL_MS = 5 * 60 * 1000;

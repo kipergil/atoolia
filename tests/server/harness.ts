@@ -10,11 +10,11 @@ import type { Tier } from '../../shared/enums';
 import { vitrinSchema, type FakeDirectus } from './fake-directus';
 
 /** Stands in for Clerk: the session is whatever the x-test-user header says. */
-export function headerAuth(): AuthProvider {
+export function headerAuth(opts: { unverified?: string[] } = {}): AuthProvider {
   return {
     middleware: (_req, _res, next) => next(),
     userId: (req) => (req.headers['x-test-user'] as string | undefined) ?? null,
-    identity: async (userId) => ({ externalId: userId, email: `${userId}@example.com`, name: userId.replace(/_/g, ' ') }),
+    identity: async (userId) => ({ externalId: userId, email: `${userId}@example.com`, name: userId.replace(/_/g, ' '), emailVerified: !opts.unverified?.includes(userId) }),
   };
 }
 
@@ -27,14 +27,14 @@ export interface Harness {
 }
 
 export function createHarness(
-  opts: { fake?: FakeDirectus; stripe?: Stripe; config?: Partial<AppConfig>; screenshots?: ScreenshotProvider | null; fetchMeta?: MetaFetcher } = {},
+  opts: { fake?: FakeDirectus; auth?: AuthProvider; stripe?: Stripe; config?: Partial<AppConfig>; screenshots?: ScreenshotProvider | null; fetchMeta?: MetaFetcher } = {},
 ): Harness {
   const tasks: Promise<unknown>[] = [];
   const fake = opts.fake ?? vitrinSchema();
   const storage = new Storage(createDirectusClient({ url: 'http://directus.test', token: 'service-token', fetch: fake.fetch }));
   const app = buildApp({
     storage,
-    auth: headerAuth(),
+    auth: opts.auth ?? headerAuth(),
     stripe: opts.stripe ?? null,
     config: { appUrl: 'https://vitrin.test', isDev: false, rateLimits: false, ...opts.config },
     indexHtml: async () => '<!doctype html><html><head><title>Atoolia</title></head><body><div id="root"></div></body></html>',

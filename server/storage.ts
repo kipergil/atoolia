@@ -25,6 +25,21 @@ export interface UserRow {
   tier: Tier | null;
   is_admin: boolean | null;
   stripe_customer_id: string | null;
+  /** Set up by an admin, not yet claimed. Absent before the migration. */
+  curated?: boolean | null;
+  claimed_at?: string | null;
+}
+export interface ClaimRow {
+  id: string;
+  account: string;
+  token_hash: string;
+  email: string | null;
+  expires_at: string | null;
+  used_at: string | null;
+  used_by: string | null;
+  revoked_at: string | null;
+  created_by: string | null;
+  date_created: string | null;
 }
 export interface ProfileRow {
   id: string;
@@ -121,10 +136,12 @@ const C = {
   links: 'vitrin_links',
   feedback: 'vitrin_feedback',
   uploads: 'vitrin_uploads',
+  claims: 'vitrin_claims',
 } as const;
 
 const F = {
-  users: ['id', 'external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id'],
+  users: ['id', 'external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id', 'curated', 'claimed_at'],
+  claims: ['id', 'account', 'token_hash', 'email', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'created_by', 'date_created'],
   profiles: ['id', 'owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'],
   projects: [
     'id', 'owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url',
@@ -227,6 +244,37 @@ export class Storage {
   updateUser(id: string, data: Partial<Pick<UserRow, 'email' | 'name'>>) {
     return this.patch<UserRow>(C.users, F.users, id, data);
   }
+  /**
+   * Curation and claiming only: points a curated account at its owner's Clerk id,
+   * or moves a blank account's Clerk id aside. Called by the claims service and nothing else.
+   */
+  updateUserClaim(id: string, data: Partial<Pick<UserRow, 'external_user_id' | 'email' | 'name' | 'curated' | 'claimed_at'>>) {
+    return this.patch<UserRow>(C.users, F.users, id, data);
+  }
+  /** Accounts an admin set up: still curated, or claimed from curation. */
+  listCuratedUsers() {
+    return this.list<UserRow>(C.users, F.users, { filter: { _or: [{ curated: { _eq: true } }, { claimed_at: { _nnull: true } }] }, sort: ['-date_created'] });
+  }
+
+  // ---- claim links -----------------------------------------------------------------
+
+  createClaim(data: Insert<ClaimRow>) {
+    return this.insert<ClaimRow>(C.claims, F.claims, data);
+  }
+  getClaimByHash(tokenHash: string) {
+    return this.one<ClaimRow>(C.claims, F.claims, { token_hash: { _eq: tokenHash } });
+  }
+  getClaim(id: string) {
+    return this.one<ClaimRow>(C.claims, F.claims, { id: { _eq: id } });
+  }
+  listClaims(accounts: string[]) {
+    if (!accounts.length) return Promise.resolve([] as ClaimRow[]);
+    return this.list<ClaimRow>(C.claims, F.claims, { filter: { account: { _in: accounts } }, sort: ['-date_created'] });
+  }
+  updateClaim(id: string, data: Partial<Pick<ClaimRow, 'used_at' | 'used_by' | 'revoked_at'>>) {
+    return this.patch<ClaimRow>(C.claims, F.claims, id, data);
+  }
+
   /** Tier and Stripe linkage. Called by the Stripe webhook service and nothing else. */
   updateUserBilling(id: string, data: Partial<Pick<UserRow, 'tier' | 'stripe_customer_id'>>) {
     return this.patch<UserRow>(C.users, F.users, id, data);

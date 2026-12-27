@@ -1,10 +1,13 @@
-import { Moon, Sun } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'wouter';
+import { Moon, Sun, UserCog } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { Link, useLocation, useSearch } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { ProfileLink } from '@/components/ProfileLink';
 import { AccountButton } from '@/lib/auth';
+import { managedPage, setManagedPage } from '@/lib/curation';
 import { useFeedback, useMe } from '@/lib/hooks';
+import { ApiRequestError, queryClient } from '@/lib/queryClient';
 import { toggleTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
@@ -39,14 +42,52 @@ const NAV = [
 
 /** The member area frame: wordmark, section nav, and the always-visible public link. */
 export function AppShell({ children }: { children: ReactNode }) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
+  const search = useSearch();
   const me = useMe();
+  const managing = me.data?.managing ? managedPage() : null;
+  const nav = NAV.filter((item) => !(managing && item.href === '/dashboard/billing')).concat(
+    me.data?.isAdmin && !managing ? [{ href: '/dashboard/curated', label: 'Curated' }] : [],
+  );
+
+  const stopManaging = (to = '/dashboard/curated') => {
+    setManagedPage(null);
+    queryClient.clear();
+    navigate(to);
+  };
+  // The page was claimed (or is no longer curated) while being managed: back to the admin's own account.
+  useEffect(() => {
+    if (managedPage() && me.error instanceof ApiRequestError && me.error.status === 403) {
+      toast.info('That page has been claimed by its owner, so you are back on your own account.');
+      stopManaging();
+    }
+  }, [me.error]);
+  useEffect(() => {
+    if (new URLSearchParams(search).get('claimed') === '1') {
+      toast.success('The page is yours now. Edit anything you like.');
+      navigate('/dashboard', { replace: true });
+    }
+  }, [search]);
+
   const feedback = useFeedback();
   const unread = feedback.data?.filter((f) => f.status === 'new').length ?? 0;
   const isActive = (href: string) => (href === '/dashboard' ? location === href || location.startsWith('/dashboard/projects') : location.startsWith(href));
 
   return (
     <div className="min-h-dvh">
+      {managing && (
+        <div role="status" className="bg-foreground text-background">
+          <div className="container flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span className="flex items-center gap-2">
+              <UserCog aria-hidden className="h-4 w-4" />
+              Editing <span className="font-semibold">{managing.displayName}</span>&rsquo;s page for them
+            </span>
+            <button type="button" onClick={() => stopManaging()} className="pressable rounded px-2 py-1 font-semibold underline underline-offset-4 hover:bg-background/10">
+              Back to my account
+            </button>
+          </div>
+        </div>
+      )}
       <header className="sticky top-0 z-sticky border-b bg-background/85 backdrop-blur">
         <div className="container flex h-14 items-center justify-between gap-4">
           <Wordmark className="shrink-0" />
@@ -57,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav aria-label="Sections" className="container -mb-px flex gap-1 overflow-x-auto">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.href}
               href={item.href}

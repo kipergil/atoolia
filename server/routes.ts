@@ -23,7 +23,11 @@ import {
   projectOrderSchema,
   projectUpdateSchema,
   screenshotUpdateSchema,
+  claimLinkSchema,
+  claimTokenSchema,
+  curatedCreateSchema,
 } from '../shared/schemas';
+import { checkClaim, createCuratedPage, issueClaimLink, listCuratedPages, redeemClaim, revokeClaimLinks } from './services/claims';
 import type { AppStatus, Me } from '../shared/types';
 import type { createAuthHelpers } from './lib/auth';
 import { checkEmbeddable } from './lib/embed-check';
@@ -31,7 +35,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { ScreenshotProvider } from './lib/screenshot';
 import { billingEnabled, createCheckoutUrl, createPortalUrl, type BillingConfig } from './services/billing';
 import { directoryFeatured, directoryMakers, directoryProjects, setHomePick } from './services/directory';
-import { AppError, notFound } from './services/errors';
+import { AppError, forbidden, notFound } from './services/errors';
 import * as feedback from './services/feedback';
 import { importLinks, type MetaFetcher } from './services/import';
 import { captureScreenshot, queueScreenshot, runScreenshotJob } from './services/screenshots';
@@ -105,10 +109,35 @@ export function apiRouter(deps: RouteDeps): Router {
   const paidLimit = limiter(deps.rateLimits, minute, 10); // calls Stripe
   const feedbackLimit = limiter(deps.rateLimits, 10 * minute, 6);
 
-  /** For routes behind isAuthenticated: the member row, guaranteed. */
-  const member = async (req: Request): Promise<UserRow> => {
+  /** The signed-in person themselves, never an account they manage. Admin, billing and claim routes use this. */
+  const self = async (req: Request): Promise<UserRow> => {
     const user = await auth.getCurrentUser(req);
     if (!user) throw new AppError(401, 'unauthenticated', 'Sign in to continue');
+    return user;
+  };
+  /** Which account a request acts for: an admin may manage a curated (unclaimed) page with x-act-as. */
+  const actingFor = (req: Request) => {
+    const value = req.headers['x-act-as'];
+    return typeof value === 'string' && value ? value : null;
+  };
+  /**
+   * For routes behind isAuthenticated: the account the request works on. Normally
+   * the member themselves; for an admin with x-act-as, a curated page that nobody
+   * has claimed yet. Any other x-act-as is refused, never ignored.
+   */
+  const member = async (req: Request): Promise<UserRow> => {
+    const user = await self(req);
+    const target = actingFor(req);
+    if (!target || target === user.id) return user;
+    if (!user.is_admin) throw forbidden('Only admins can manage another page');
+    const account = await storage.getUserById(target);
+    if (!account?.curated) throw forbidden('Only curated pages that have not been claimed can be managed');
+    return account;
+  };
+  /** Billing always belongs to the person signed in, and never while managing someone else's page. */
+  const billingMember = async (req: Request): Promise<UserRow> => {
+    const user = await self(req);
+    if (actingFor(req) && actingFor(req) !== user.id) throw forbidden('Plans cannot be changed while managing a curated page');
     return user;
   };
 
@@ -204,19 +233,71 @@ export function apiRouter(deps: RouteDeps): Router {
     }),
   );
 
+  // ---- claim links (public check) ----------------------------------------------------
+  const claimLimit = limiter(deps.rateLimits, 10 * minute, 20); // guessing tokens is pointless, and slow
+  router.post(
+    '/claims/check',
+    claimLimit,
+    h(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await checkClaim(storage, parse(claimTokenSchema, req.body).token));
+    }),
+  );
+
   // ---- everything below needs a session ----------------------------------------------
   router.use(authLimit, auth.isAuthenticated);
+
+  router.post(
+    '/claims/redeem',
+    claimLimit,
+    h(async (req, res) => {
+      const { token } = parse(claimTokenSchema, req.body);
+      const identity = await auth.currentIdentity(req);
+      if (!identity) throw new AppError(401, 'unauthenticated', 'Sign in to continue');
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await redeemClaim(storage, identity, token));
+    }),
+  );
+
+  // ---- admin: curated pages ---------------------------------------------------------
+  router.get('/admin/curated', h(async (req, res) => res.json(await listCuratedPages(storage, await self(req)))));
+  router.post(
+    '/admin/curated',
+    writeLimit,
+    h(async (req, res) => res.status(201).json(await createCuratedPage(storage, await self(req), parse(curatedCreateSchema, req.body)))),
+  );
+  router.post(
+    '/admin/curated/:id/link',
+    writeLimit,
+    h(async (req, res) => {
+      const { token, expiresAt } = await issueClaimLink(storage, await self(req), idParam(req), parse(claimLinkSchema, req.body ?? {}));
+      const profile = await storage.getProfileByOwner(idParam(req));
+      res.setHeader('Cache-Control', 'no-store');
+      // The token is in the part after #: browsers never send it to a server or put it in a Referer.
+      res.json({ url: `${billing.appUrl}/u/${profile?.username ?? ''}#claim=${token}`, expiresAt });
+    }),
+  );
+  router.delete(
+    '/admin/curated/:id/link',
+    writeLimit,
+    h(async (req, res) => {
+      await revokeClaimLinks(storage, await self(req), idParam(req));
+      res.status(204).end();
+    }),
+  );
 
   router.get(
     '/me',
     h(async (req, res) => {
-      const user = await member(req);
+      const [person, user] = await Promise.all([self(req), member(req)]);
       const [profile, usage] = await Promise.all([ensureProfile(storage, user), usageFor(storage, user)]);
       const body: Me = {
         id: user.id,
         email: user.email,
         tier: user.tier ?? 'free',
-        isAdmin: Boolean(user.is_admin),
+        isAdmin: Boolean(person.is_admin),
+        managing: person.id !== user.id,
+        curated: Boolean(user.curated),
         limits: limitsFor(user.tier),
         usage,
         profile: toProfile(profile),
@@ -279,7 +360,7 @@ export function apiRouter(deps: RouteDeps): Router {
     writeLimit,
     h(async (req, res) => {
       const { picked } = parse(z.object({ picked: z.boolean() }), req.body);
-      res.json(await setHomePick(storage, await member(req), idParam(req), picked));
+      res.json(await setHomePick(storage, await self(req), idParam(req), picked));
     }),
   );
   router.get(
@@ -407,8 +488,8 @@ export function apiRouter(deps: RouteDeps): Router {
     }),
   );
 
-  router.post('/billing/checkout', paidLimit, h(async (req, res) => res.json({ url: await createCheckoutUrl(billing, await member(req)) })));
-  router.post('/billing/portal', paidLimit, h(async (req, res) => res.json({ url: await createPortalUrl(billing, await member(req)) })));
+  router.post('/billing/checkout', paidLimit, h(async (req, res) => res.json({ url: await createCheckoutUrl(billing, await billingMember(req)) })));
+  router.post('/billing/portal', paidLimit, h(async (req, res) => res.json({ url: await createPortalUrl(billing, await billingMember(req)) })));
 
   router.use((_req, res) => {
     res.status(404).json({ error: 'Not found', code: 'not_found' });

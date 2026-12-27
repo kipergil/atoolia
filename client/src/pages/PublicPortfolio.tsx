@@ -5,6 +5,7 @@ import { filterProjects, sortProjects } from '@shared/logic';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/Field';
 import { ShareButton } from '@/components/ShareButton';
+import { ClaimBar } from '@/components/ClaimBar';
 import { Avatar, MissingPage, PortfolioSkeleton, ProjectCard, PublicFrame, SocialLinks } from '@/components/PublicBits';
 import { usePortfolio } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
@@ -32,6 +33,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
   const { profile, projects, categories, links } = data;
   return (
     <PublicFrame accent={profile.accent} seed={profile.username} branding={data.showBranding}>
+      <ClaimBar username={profile.username} />
       <header className="flex flex-col items-center gap-4 pb-8 pt-4 text-center">
         <Avatar profile={profile} />
         <div>
