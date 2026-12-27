@@ -20,6 +20,7 @@ const portfolio: Portfolio = {
     project({ title: 'Sales Board', slug: 'sales', summary: 'Power BI report', kind: 'dashboard', categoryIds: ['c-dash'], featured: true, sortOrder: 2, dateCreated: '2026-01-01T00:00:00Z' }),
     project({ title: 'Mailer', slug: 'mailer', summary: 'Sends mail', kind: 'script', sortOrder: 0, dateCreated: '2026-02-01T00:00:00Z' }),
   ],
+  showBranding: true,
 };
 
 function serve(routes: Record<string, unknown>) {
@@ -96,11 +97,21 @@ describe('public portfolio', () => {
     expect(await screen.findByText('Nothing in this window')).toBeInTheDocument();
   });
 
-  it('every page, Pro included, invites visitors to build their own', async () => {
+  it('a Free page carries the “Built with Atoolia” badge, linking home, and the invitation footer', async () => {
     serve({ '/api/public/u/ada': portfolio });
     mount(<PublicPortfolio username="ada" />);
     await screen.findByRole('heading', { level: 1 });
+    expect(screen.getByRole('link', { name: /Built with Atoolia/ })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: /Build your own page/ })).toHaveAttribute('href', '/sign-up');
+  });
+
+  it('a Pro page carries neither the badge nor the Atoolia footer', async () => {
+    serve({ '/api/public/u/ada': { ...portfolio, showBranding: false } });
+    mount(<PublicPortfolio username="ada" />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('link', { name: /Built with Atoolia/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Build your own page/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Terms/)).not.toBeInTheDocument();
   });
 });
 
@@ -109,6 +120,7 @@ describe('public project', () => {
     profile: portfolio.profile,
     project: { ...project({ title: 'Sales Board', slug: 'sales', embedUrl: 'https://app.powerbi.com/view?r=abc', embedEnabled: true, embedHeight: 700 }), screenshots: [], links: [] },
     categories: [],
+    showBranding: true,
   };
 
   it('frames the embed sandboxed and without top-navigation rights', async () => {

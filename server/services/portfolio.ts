@@ -56,6 +56,7 @@ export async function getPublicPortfolio(storage: Storage, username: string, vie
     links: links.map(toLink),
     categories: categories.filter((c) => used.has(c.id)).map(toCategory),
     projects,
+    showBranding: !limits.hideBranding,
   };
 }
 
@@ -73,5 +74,6 @@ export async function getPublicProject(storage: Storage, username: string, slug:
     profile: publicProfile(profile, limits),
     project: { ...detail, embedEnabled: embedOk, embedUrl: embedOk ? detail.embedUrl : null },
     categories: categories.filter((c) => detail.categoryIds.includes(c.id)).map(toCategory),
+    showBranding: !limits.hideBranding,
   };
 }

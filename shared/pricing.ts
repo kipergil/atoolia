@@ -31,6 +31,7 @@ export const PRICING: PricingPlan[] = [
       { text: '1 live embed', limit: 'maxEmbeds', value: 1 },
       { text: '50 feedback messages a month', limit: 'feedbackPerMonth', value: 50 },
       { text: 'Public page at /u/you with search and sorting' },
+      { text: 'A small “Built with Atoolia” badge and footer on your page', limit: 'hideBranding', value: false },
     ],
   },
   {
@@ -46,6 +47,7 @@ export const PRICING: PricingPlan[] = [
       { text: 'Live embeds on every project', limit: 'maxEmbeds', value: 100 },
       { text: '2,000 feedback messages a month', limit: 'feedbackPerMonth', value: 2000 },
       { text: 'Accent themes for your page', limit: 'customAccent', value: true },
+      { text: 'No Atoolia badge or footer: the page is all yours', limit: 'hideBranding', value: true },
     ],
   },
 ];

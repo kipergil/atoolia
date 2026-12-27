@@ -44,21 +44,41 @@ export function DirectoryBack() {
   );
 }
 
-/** Frame for a member's public pages: applies their accent; on Free pages, the Atoolia invitation. */
-export function PublicFrame({ accent, invite = true, seed = '', children }: { accent: string; invite?: boolean; seed?: string; children: ReactNode }) {
+/**
+ * Frame for a member's public pages: applies their accent. On Free pages it
+ * also carries the “Built with Atoolia” badge and the invitation footer; Pro
+ * pages (and loading or not-found frames) carry neither.
+ */
+export function PublicFrame({ accent, branding = false, seed = '', children }: { accent: string; branding?: boolean; seed?: string; children: ReactNode }) {
   return (
     <div data-accent={accent} className="flex min-h-dvh flex-col">
       <div className="container flex h-14 items-center justify-between gap-3">
         <DirectoryBack />
-        <ThemeToggle />
+        <div className="ml-auto flex items-center gap-1">
+          {branding && <BuiltWithBadge />}
+          <ThemeToggle />
+        </div>
       </div>
       <main className="container flex-1 pb-16">{children}</main>
-      {invite && <MakerInvite seed={seed} />}
+      {branding && <MakerInvite seed={seed} />}
     </div>
   );
 }
 
-/** Under every public page, Free and Pro: a nudge for visiting makers to build their own. */
+/** Top right of a Free page: a small link home. */
+export function BuiltWithBadge() {
+  return (
+    <Link
+      href="/"
+      className="pressable inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+    >
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary" />
+      Built with <span className="font-semibold text-foreground">Atoolia</span>
+    </Link>
+  );
+}
+
+/** Under every Free public page: a nudge for visiting makers to build their own. */
 function MakerInvite({ seed }: { seed: string }) {
   const { isSignedIn } = useSession();
   return (

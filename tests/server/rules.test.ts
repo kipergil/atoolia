@@ -171,6 +171,18 @@ describe('public visibility', () => {
     expect((await as(h, 'user_owner').get('/api/public/u/user-owner')).status).toBe(200);
   });
 
+  it('Free pages carry Atoolia branding; Pro pages do not', async () => {
+    const h = createHarness();
+    const free = seedMember(h.fake, 'user_free');
+    const pro = seedMember(h.fake, 'user_pro', 'pro');
+    seedProject(h, free.id, { slug: 'a', title: 'A' });
+    seedProject(h, pro.id, { slug: 'b', title: 'B' });
+    expect((await request(h.app).get('/api/public/u/user-free')).body.showBranding).toBe(true);
+    expect((await request(h.app).get('/api/public/u/user-free/a')).body.showBranding).toBe(true);
+    expect((await request(h.app).get('/api/public/u/user-pro')).body.showBranding).toBe(false);
+    expect((await request(h.app).get('/api/public/u/user-pro/b')).body.showBranding).toBe(false);
+  });
+
   it('never leaks feedback, emails or the owner id to the public page', async () => {
     const h = createHarness();
     const owner = seedMember(h.fake, 'user_owner');

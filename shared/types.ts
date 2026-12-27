@@ -107,12 +107,15 @@ export interface PublicPortfolio {
   links: SocialLink[];
   categories: Category[];
   projects: Project[];
+  /** Free pages carry the “Built with Atoolia” badge and footer; Pro pages do not. */
+  showBranding: boolean;
 }
 
 export interface PublicProject {
   profile: Omit<Profile, 'isPublic' | 'listed'>;
   project: ProjectDetail;
   categories: Category[];
+  showBranding: boolean;
 }
 
 /** A maker in the directory, with a glimpse of their work. */
