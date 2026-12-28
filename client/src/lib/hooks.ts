@@ -5,6 +5,7 @@ import type {
 import type { FeedbackStatus } from '@shared/enums';
 import { api } from './queryClient';
 import { useSession } from '@/lib/auth';
+import { track } from '@/lib/analytics';
 
 /** All server state goes through TanStack Query. Keys are listed once, here. */
 export const keys = {
@@ -109,7 +110,10 @@ export function useRedeemClaim() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (token: string) => api<{ username: string }>('/claims/redeem', { method: 'POST', body: { token } }),
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: () => {
+      track('page_claim');
+      return qc.invalidateQueries();
+    },
   });
 }
 
@@ -142,18 +146,27 @@ export function useDirectory<T extends DirectoryTab>(tab: T, params: DirectoryPa
   });
 }
 
-function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>, invalidate: readonly (readonly unknown[])[]) {
+/** `count` names the Umami event for a change that worked; it may look at what was sent, never pass it on. */
+function useInvalidating<TVars, TData>(
+  fn: (vars: TVars) => Promise<TData>,
+  invalidate: readonly (readonly unknown[])[],
+  count?: (vars: TVars) => string | null,
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => Promise.all(invalidate.map((queryKey) => qc.invalidateQueries({ queryKey }))),
+    onSuccess: (_data, vars) => {
+      const name = count?.(vars);
+      if (name) track(name);
+      return Promise.all(invalidate.map((queryKey) => qc.invalidateQueries({ queryKey })));
+    },
   });
 }
 
 export const useCreateProject = () =>
-  useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>('/projects', { method: 'POST', body }), [keys.projects, keys.me]);
+  useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>('/projects', { method: 'POST', body }), [keys.projects, keys.me], () => 'project_create');
 export const useUpdateProject = (id: string) =>
-  useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>(`/projects/${id}`, { method: 'PATCH', body }), [keys.projects, keys.me]);
+  useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>(`/projects/${id}`, { method: 'PATCH', body }), [keys.projects, keys.me], (body) => (body.status === 'published' ? 'project_publish' : null));
 /** Saves the member's project order. The list moves at once; a refused save puts it back. */
 export function useReorderProjects() {
   const qc = useQueryClient();
@@ -175,7 +188,7 @@ export function useReorderProjects() {
   });
 }
 export const useImportLinks = () =>
-  useInvalidating((text: string) => api<ImportResult>('/projects/import', { method: 'POST', body: { text } }), [keys.projects, keys.me]);
+  useInvalidating((text: string) => api<ImportResult>('/projects/import', { method: 'POST', body: { text } }), [keys.projects, keys.me], () => 'project_import');
 export const useRetakeScreenshot = (id: string) =>
   useInvalidating((_: void) => api<ProjectDetail>(`/projects/${id}/auto-screenshot`, { method: 'POST' }), [keys.projects]);
 export const useDeleteProject = () =>
@@ -212,7 +225,7 @@ export const useDeleteLink = (projectId: string | null) =>
   useInvalidating((id: string) => api<void>(`/links/${id}`, { method: 'DELETE' }), projectId ? [keys.project(projectId)] : [keys.links]);
 
 export const useUpdateProfile = () =>
-  useInvalidating((body: Record<string, unknown>) => api<Profile>('/me/profile', { method: 'PATCH', body }), [keys.me]);
+  useInvalidating((body: Record<string, unknown>) => api<Profile>('/me/profile', { method: 'PATCH', body }), [keys.me], () => 'profile_update');
 
 export const useSetFeedbackStatus = () =>
   useInvalidating((v: { id: string; status: FeedbackStatus }) => api<Feedback>(`/feedback/${v.id}`, { method: 'PATCH', body: { status: v.status } }), [keys.feedback]);
@@ -220,13 +233,16 @@ export const useDeleteFeedback = () =>
   useInvalidating((id: string) => api<void>(`/feedback/${id}`, { method: 'DELETE' }), [keys.feedback, keys.me]);
 
 export const useSendFeedback = (projectId: string) =>
-  useMutation({ mutationFn: (body: Record<string, unknown>) => api<{ ok: true }>(`/public/projects/${projectId}/feedback`, { method: 'POST', body }) });
+  useMutation({ mutationFn: (body: Record<string, unknown>) => api<{ ok: true }>(`/public/projects/${projectId}/feedback`, { method: 'POST', body }), onSuccess: () => track('feedback_send') });
 export const useUrlPreview = () =>
   useMutation({ mutationFn: (url: string) => api<UrlPreview>('/url-preview', { method: 'POST', body: { url } }) });
 export const useEmbedCheck = () =>
   useMutation({ mutationFn: (url: string) => api<EmbedCheck>('/embed-check', { method: 'POST', body: { url } }) });
 export const useBillingRedirect = (kind: 'checkout' | 'portal') =>
   useMutation({
-    mutationFn: () => api<{ url: string }>(`/billing/${kind}`, { method: 'POST' }),
+    mutationFn: () => {
+      track(kind === 'checkout' ? 'checkout_start' : 'billing_portal');
+      return api<{ url: string }>(`/billing/${kind}`, { method: 'POST' });
+    },
     onSuccess: ({ url }) => window.location.assign(url),
   });

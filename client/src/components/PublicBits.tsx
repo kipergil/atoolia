@@ -1,3 +1,4 @@
+import { track } from '@/lib/analytics';
 import { ArrowLeft, ArrowRight, ArrowUpRight, MonitorPlay } from 'lucide-react';
 import { displayImage } from '@shared/logic';
 import type { ReactNode } from 'react';
@@ -118,6 +119,7 @@ export function SocialLinks({ links, className }: { links: SocialLink[]; classNa
             href={link.url}
             target="_blank"
             rel="noopener noreferrer nofollow"
+            onClick={() => track('social_click', { platform: link.platform })}
             className="pressable inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-sm hover:border-primary hover:text-primary"
           >
             <PlatformIcon platform={link.platform} className="h-4 w-4" />

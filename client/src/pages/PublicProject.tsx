@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FeedbackForm } from '@/components/FeedbackForm';
+import { track } from '@/lib/analytics';
 import { ShareButton } from '@/components/ShareButton';
 import { Avatar, MissingPage, PublicFrame, SocialLinks } from '@/components/PublicBits';
 import { usePublicProject } from '@/lib/hooks';
@@ -118,14 +119,14 @@ export default function PublicProject({ username, slug }: { username: string; sl
           <div className="flex flex-wrap gap-3">
             {project.projectUrl && (
               <Button asChild size="lg">
-                <a href={project.projectUrl} target="_blank" rel="noopener noreferrer">
+                <a href={project.projectUrl} target="_blank" rel="noopener noreferrer" onClick={() => track('project_visit')}>
                   Visit {hostOf(project.projectUrl)} <ArrowUpRight />
                 </a>
               </Button>
             )}
             {project.repoUrl && (
               <Button asChild size="lg" variant="outline">
-                <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" onClick={() => track('source_click')}>
                   <Code2 /> Source code
                 </a>
               </Button>

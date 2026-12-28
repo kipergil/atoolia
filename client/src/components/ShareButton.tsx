@@ -2,6 +2,7 @@ import { Check, Copy, Facebook, Linkedin, Mail, MessageCircle, Send, Share2, Twi
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { SHARE_CHANNELS, shareHref, shareMessage, type ShareChannel, type ShareSubject } from '@shared/share';
+import { track } from '@/lib/analytics';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
@@ -24,6 +25,7 @@ export function ShareButton({ subject, className }: { subject: ShareSubject; cla
     try {
       await navigator.clipboard.writeText(subject.url);
       setCopied(true);
+      track('share', { method: 'copy', what: subject.kind });
       toast.success('Link copied');
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -54,7 +56,7 @@ export function ShareButton({ subject, className }: { subject: ShareSubject; cla
             const href = shareHref(c.id, subject);
             return (
               <Button key={c.id} asChild variant="outline" className="justify-start">
-                <a href={href} target={c.id === 'email' ? undefined : '_blank'} rel="noopener noreferrer">
+                <a href={href} target={c.id === 'email' ? undefined : '_blank'} rel="noopener noreferrer" onClick={() => track('share', { method: c.id, what: subject.kind })}>
                   <Icon /> {c.label}
                 </a>
               </Button>
@@ -67,7 +69,10 @@ export function ShareButton({ subject, className }: { subject: ShareSubject; cla
             <Button
               variant="outline"
               className="justify-start"
-              onClick={() => navigator.share({ title: message.subject, text: message.text, url: subject.url }).catch(() => undefined)}
+              onClick={() => {
+                track('share', { method: 'share_sheet', what: subject.kind });
+                return navigator.share({ title: message.subject, text: message.text, url: subject.url }).catch(() => undefined);
+              }}
             >
               <Share2 /> More…
             </Button>
