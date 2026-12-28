@@ -1,5 +1,6 @@
-import { ClerkProvider, SignIn, SignUp, UserButton, useAuth } from '@clerk/react';
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { ClerkProvider, SignIn, SignUp, UserButton, useAuth, useUser } from '@clerk/react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { isNewAccount, track } from './analytics';
 import { setTokenSource } from './queryClient';
 
 /**
@@ -23,6 +24,14 @@ function ClerkSession({ children }: { children: ReactNode }) {
     setTokenSource(() => getToken());
     return () => setTokenSource(null);
   }, [getToken]);
+  const { user } = useUser();
+  const createdAt = user?.createdAt;
+  const counted = useRef(false);
+  useEffect(() => {
+    if (counted.current || !isNewAccount(createdAt)) return;
+    counted.current = true;
+    track('sign_up');
+  }, [createdAt]);
   return <SessionContext.Provider value={{ isLoaded, isSignedIn: Boolean(isSignedIn) }}>{children}</SessionContext.Provider>;
 }
 

@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { useSearch } from 'wouter';
 import { PRICING } from '@shared/pricing';
@@ -8,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader, UsageMeter } from '@/components/AppShell';
 import { useBillingRedirect, useMe } from '@/lib/hooks';
 import { errorMessage } from '@/lib/queryClient';
+import { isReload, track } from '@/lib/analytics';
 
 export default function Billing() {
   const me = useMe();
@@ -16,6 +18,9 @@ export default function Billing() {
   const portal = useBillingRedirect('portal');
   const fail = (error: unknown) => toast.error(errorMessage(error));
   const outcome = new URLSearchParams(search).get('checkout');
+  useEffect(() => {
+    if (outcome && !isReload()) track(outcome === 'success' ? 'purchase' : 'checkout_cancel');
+  }, [outcome]);
 
   if (!me.data) {
     return (
