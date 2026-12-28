@@ -63,6 +63,9 @@ export function clerkFrontendHost(publishableKey: string | undefined): string | 
   }
 }
 
+/** Self-hosted Umami analytics: serves the script and receives the page views (client/index.html). */
+const UMAMI = 'https://umami-kips-u25134.vm.elestio.app';
+
 export function contentSecurityPolicy(config: Pick<AppConfig, 'clerkPublishableKey' | 'isDev'>) {
   const clerk = clerkFrontendHost(config.clerkPublishableKey);
   const clerkOrigin = clerk ? [`https://${clerk}`] : [];
@@ -76,8 +79,8 @@ export function contentSecurityPolicy(config: Pick<AppConfig, 'clerkPublishableK
       frameAncestors: ["'self'"],
       // Clerk loads its bundle from the instance's frontend host and uses Turnstile for bot checks.
       // Production instances also run Clerk's bot protection from *.protect.clerk.com.
-      scriptSrc: ["'self'", ...clerkOrigin, 'https://challenges.cloudflare.com', 'https://*.protect.clerk.com', ...(config.isDev ? ["'unsafe-inline'", "'unsafe-eval'"] : [])],
-      connectSrc: ["'self'", ...clerkOrigin, 'https://clerk-telemetry.com', 'https://*.protect.clerk.com', 'https://*.protect.clerk.com:*', ...(config.isDev ? ['ws:', 'wss:'] : [])],
+      scriptSrc: ["'self'", ...clerkOrigin, 'https://challenges.cloudflare.com', 'https://*.protect.clerk.com', UMAMI, ...(config.isDev ? ["'unsafe-inline'", "'unsafe-eval'"] : [])],
+      connectSrc: ["'self'", ...clerkOrigin, 'https://clerk-telemetry.com', 'https://*.protect.clerk.com', 'https://*.protect.clerk.com:*', UMAMI, ...(config.isDev ? ['ws:', 'wss:'] : [])],
       imgSrc: ["'self'", 'data:', 'blob:', 'https://img.clerk.com'],
       styleSrc: ["'self'", "'unsafe-inline'"],
       fontSrc: ["'self'", 'data:'],
