@@ -13,6 +13,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/u/(.*)", "destination": "/api" },
+    { "source": "/sitemap.xml", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

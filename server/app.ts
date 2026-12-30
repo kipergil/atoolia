@@ -128,6 +128,30 @@ export function buildApp(deps: AppDeps): Express {
     }),
   );
 
+  // Sitemap: the home page plus every listed public portfolio and its listed projects (the same pages
+  // the share routes below leave indexable), so search engines can find them.
+  app.get('/sitemap.xml', async (_req, res, next) => {
+    try {
+      const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const profiles = await storage.listListedProfiles({ limit: 5000 });
+      const usernames = new Map(profiles.map((p) => [p.owner, p.username]));
+      const projects = await storage.listDirectoryProjects({ owners: [...usernames.keys()], sort: ['-date_updated'], limit: 20000 });
+      const urls = [
+        `${config.appUrl}/`,
+        ...profiles.map((p) => `${config.appUrl}/u/${encodeURIComponent(p.username)}`),
+        ...projects
+          .filter((p) => usernames.has(p.owner) && p.slug)
+          .map((p) => `${config.appUrl}/u/${encodeURIComponent(usernames.get(p.owner)!)}/${encodeURIComponent(p.slug)}`),
+      ];
+      res
+        .type('application/xml')
+        .set('Cache-Control', 'public, max-age=0, s-maxage=3600')
+        .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${xml(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // Share/SEO routes: same SPA, real meta tags. Any failure falls through to the plain shell.
   if (deps.indexHtml) {
     const shell = deps.indexHtml;
