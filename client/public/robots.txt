@@ -5,3 +5,5 @@ Disallow: /dashboard
 Disallow: /sign-in
 Disallow: /sign-up
 Disallow: /claim
+
+Sitemap: https://www.atoolia.com/sitemap.xml
