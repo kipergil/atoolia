@@ -46,9 +46,9 @@ export function DirectoryBack() {
 }
 
 /**
- * Frame for a member's public pages: applies their accent. On Free pages it
- * also carries the “Built with Atoolia” badge and the invitation footer; Pro
- * pages (and loading or not-found frames) carry neither.
+ * Frame for a member's public pages: applies their accent, and carries the
+ * “Built with Atoolia” badge and the invitation footer unless a Pro member
+ * switched them off (loading and not-found frames carry neither).
  */
 export function PublicFrame({ accent, branding = false, seed = '', children }: { accent: string; branding?: boolean; seed?: string; children: ReactNode }) {
   return (
@@ -109,24 +109,29 @@ export function Avatar({ profile, size = 'lg' }: { profile: Pick<Profile, 'avata
   );
 }
 
+/** A compact row of round icon links. The name shows on hover and is read out by screen readers. */
 export function SocialLinks({ links, className }: { links: SocialLink[]; className?: string }) {
   if (!links.length) return null;
   return (
-    <ul className={cn('flex flex-wrap gap-2', className)}>
-      {links.map((link) => (
-        <li key={link.id}>
-          <a
-            href={link.url}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            onClick={() => track('social_click', { platform: link.platform })}
-            className="pressable inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-sm hover:border-primary hover:text-primary"
-          >
-            <PlatformIcon platform={link.platform} className="h-4 w-4" />
-            {link.label || LinkPlatform.labels[link.platform]}
-          </a>
-        </li>
-      ))}
+    <ul className={cn('flex flex-wrap gap-1.5', className)}>
+      {links.map((link) => {
+        const name = link.label || LinkPlatform.labels[link.platform];
+        return (
+          <li key={link.id}>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              title={name}
+              aria-label={name}
+              onClick={() => track('social_click', { platform: link.platform })}
+              className="pressable inline-flex h-9 w-9 items-center justify-center rounded-full border bg-card text-muted-foreground hover:border-primary hover:text-primary"
+            >
+              <PlatformIcon platform={link.platform} className="h-4 w-4" />
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -57,6 +57,7 @@ export const profileUpdateSchema = z
     layout: z.enum(PageLayout.values),
     isPublic: z.boolean(),
     listed: z.boolean(),
+    hideBranding: z.boolean(),
   })
   .partial()
   .strict();

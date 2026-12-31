@@ -19,7 +19,7 @@ import { errorMessage } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
 
 type Draft = Omit<Profile, 'id'>;
-const KEYS: (keyof Draft)[] = ['username', 'displayName', 'headline', 'bio', 'avatar', 'accent', 'layout', 'isPublic', 'listed'];
+const KEYS: (keyof Draft)[] = ['username', 'displayName', 'headline', 'bio', 'avatar', 'accent', 'layout', 'isPublic', 'listed', 'hideBranding'];
 
 function changed(saved: Draft, draft: Draft): Partial<Draft> {
   const out: Record<string, unknown> = {};
@@ -195,6 +195,12 @@ export default function YourPage() {
             })}
           </div>
           {!limits.customAccent && <LockedHint>Accent themes are part of Pro.</LockedHint>}
+        </div>
+        <div className="space-y-2">
+          <ToggleRow id="yp-branding" label="Hide the “Built with Atoolia” badge" hint="The small badge at the top of your page, and the Atoolia note at its foot.">
+            <Switch id="yp-branding" checked={limits.hideBranding && draft.hideBranding} disabled={!limits.hideBranding} onCheckedChange={(on) => set('hideBranding', on)} />
+          </ToggleRow>
+          {!limits.hideBranding && <LockedHint>Hiding the badge is part of Pro.</LockedHint>}
         </div>
       </DisclosureSection>
 

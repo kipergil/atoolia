@@ -14,6 +14,7 @@ export const toProfile = (r: ProfileRow): Profile => ({
   layout: r.layout ?? 'grid',
   isPublic: Boolean(r.is_public),
   listed: r.listed === true,
+  hideBranding: r.hide_branding === true,
 });
 
 export const toProject = (r: ProjectRow, categoryIds: string[] = []): Project => ({

@@ -49,7 +49,7 @@ export const PRICING: PricingPlan[] = [
       { text: 'Live embeds on every project', limit: 'maxEmbeds', value: 100 },
       { text: '2,000 feedback messages a month', limit: 'feedbackPerMonth', value: 2000 },
       { text: 'Accent themes for your page', limit: 'customAccent', value: true },
-      { text: 'No Atoolia badge or footer: the page is all yours', limit: 'hideBranding', value: true },
+      { text: 'Option to hide the Atoolia badge and footer', limit: 'hideBranding', value: true },
       { text: '5 workspaces, each on Pro limits', limit: 'maxWorkspaces', value: 5 },
       { text: 'Up to 50 people in a workspace', limit: 'maxMembers', value: 50 },
     ],

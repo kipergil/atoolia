@@ -15,6 +15,8 @@ export interface Profile {
   isPublic: boolean;
   /** Opted in to the directory (home page) and to search engines. */
   listed: boolean;
+  /** Pro only: the member switched off the “Built with Atoolia” badge and footer. */
+  hideBranding: boolean;
 }
 
 export interface Category {
@@ -212,7 +214,7 @@ export interface ClaimCheck {
 }
 
 export interface PublicPortfolio {
-  profile: Omit<Profile, 'isPublic' | 'listed'>;
+  profile: Omit<Profile, 'isPublic' | 'listed' | 'hideBranding'>;
   links: SocialLink[];
   categories: Category[];
   projects: Project[];
@@ -223,7 +225,7 @@ export interface PublicPortfolio {
 }
 
 export interface PublicProject {
-  profile: Omit<Profile, 'isPublic' | 'listed'>;
+  profile: Omit<Profile, 'isPublic' | 'listed' | 'hideBranding'>;
   project: ProjectDetail;
   categories: Category[];
   showBranding: boolean;

@@ -16,7 +16,7 @@
 /** Fields added since the last migration known to be applied everywhere. Empty this list once it has landed. */
 export const OPTIONAL_FIELDS: Record<string, string[]> = {
   vitrin_projects: ['embed_height', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'listed', 'home_pick', 'home_pick_at', 'visibility', 'created_by'],
-  vitrin_profiles: ['layout', 'listed'],
+  vitrin_profiles: ['layout', 'listed', 'hide_branding'],
   vitrin_users: ['curated', 'claimed_at', 'kind', 'billing_owner', 'join_domains', 'join_role'],
 };
 

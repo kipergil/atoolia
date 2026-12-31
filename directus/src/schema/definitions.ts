@@ -75,6 +75,7 @@ export const COLLECTIONS: CollectionDef[] = [
     selectField('layout', PageLayout.options, { default: 'grid' }),
     booleanField('is_public', true),
     booleanField('listed', false, { note: 'Opt-in: shown in the Vitrin directory and to search engines' }),
+    booleanField('hide_branding', false, { note: 'Pro: hide the Built with Atoolia badge and footer. Shown until the member turns this on' }),
     dateCreatedField(),
     dateUpdatedField(),
   ]),

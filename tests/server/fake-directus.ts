@@ -215,9 +215,9 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
     unique: ['external_user_id'],
     defaults: { tier: 'free', is_admin: false, curated: false, claimed_at: null, kind: 'person', billing_owner: null, join_domains: null, join_role: 'viewer' },
   });
-  def('vitrin_profiles', ['owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'], {
+  def('vitrin_profiles', ['owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'hide_branding', 'date_created'], {
     unique: ['owner', 'username'],
-    defaults: { accent: 'ink', is_public: true, listed: false },
+    defaults: { accent: 'ink', is_public: true, listed: false, hide_branding: false },
   });
   def(
     'vitrin_projects',
