@@ -396,7 +396,7 @@ function ProjectRow({ project, username, editable, order }: { project: Project; 
       </div>}
       <EditLink editable={editable} href={`/dashboard/projects/${project.id}`} className="pressable block aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-32" label={`Edit ${project.title}`}>
         {displayImage(project) ? (
-          <img src={imageUrl(displayImage(project)!, 'thumb')} alt="" className="h-full w-full object-cover" />
+          <img src={imageUrl(displayImage(project)!, 'thumb')} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
           <span aria-hidden className="grid h-full w-full place-items-center font-display text-2xl font-semibold text-muted-foreground/60">
             {project.title.slice(0, 1).toUpperCase()}

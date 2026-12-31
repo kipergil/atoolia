@@ -239,6 +239,44 @@ describe('public visibility', () => {
   });
 });
 
+describe('public pages are fast without leaking', () => {
+  it('page HTML is built from the profile alone, never the whole portfolio, and only from what is public', async () => {
+    const h = createHarness();
+    const owner = seedMember(h.fake, 'user_owner');
+    seedProject(h, owner.id, { slug: 'live', title: 'Live tool' });
+    seedProject(h, owner.id, { slug: 'draft', title: 'Secret draft', status: 'draft' });
+    seedProject(h, owner.id, { slug: 'inside', title: 'Members tool', visibility: 'members' });
+
+    const before = h.fake.callsTo('vitrin_projects', 'GET').length;
+    const page = await request(h.app).get('/u/user-owner');
+    expect(page.status).toBe(200);
+    expect(page.headers['cache-control']).toContain('s-maxage=60');
+    expect(h.fake.callsTo('vitrin_projects', 'GET').length).toBe(before);
+
+    expect((await request(h.app).get('/u/user-owner/live')).text).toContain('Live tool');
+    for (const [slug, title] of [['draft', 'Secret draft'], ['inside', 'Members tool']]) {
+      const res = await request(h.app).get(`/u/user-owner/${slug}`);
+      expect(res.status).toBe(404);
+      expect(res.text).not.toContain(title);
+    }
+    h.fake.table('vitrin_profiles')[0].is_public = false;
+    const hidden = await request(h.app).get('/u/user-owner');
+    expect(hidden.status).toBe(404);
+    expect(hidden.text).not.toContain('og:title');
+  });
+
+  it('anonymous answers may be kept at the edge briefly; signed-in answers and not-found never are', async () => {
+    const h = createHarness();
+    const owner = seedMember(h.fake, 'user_owner');
+    seedProject(h, owner.id, { slug: 'live' });
+    for (const path of ['/api/public/u/user-owner', '/api/public/u/user-owner/live']) {
+      expect((await request(h.app).get(path)).headers['cache-control']).toContain('s-maxage=30');
+      expect((await as(h, 'user_owner').get(path)).headers['cache-control']).toBe('private, no-store');
+    }
+    expect((await request(h.app).get('/api/public/u/nobody-here')).headers['cache-control'] ?? '').not.toContain('s-maxage');
+  });
+});
+
 describe('payload shaping: omitted is not null', () => {
   it('editing one field sends only that field, and leaves the rest alone', async () => {
     const h = createHarness();

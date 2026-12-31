@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, ProjectVisibility, WorkspaceRole } from './enums';
+import { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, ProjectVisibility, WorkspaceRole, DirectorySort } from './enums';
+export { DirectorySort };
 import { isReservedUsername, parseEmbedInput } from './logic';
 import { resolveSocialLink, socialLinkError } from './social';
 import { DOMAIN_JOIN_ROLES } from './workspaces';
@@ -160,8 +161,6 @@ export const urlPreviewSchema = z.object({ url: z.string().trim().max(2000) }).s
 export const importLinksSchema = z.object({ text: z.string().max(20000) }).strict();
 
 export const DIRECTORY_PAGE_SIZE = 24;
-export const DirectorySort = ['newest', 'updated', 'name'] as const;
-export type DirectorySort = (typeof DirectorySort)[number];
 
 /** Query string of the public directory. Anything unknown is dropped, not an error. */
 export const directoryQuerySchema = z.object({

@@ -9,7 +9,7 @@ import { useSession } from '@/lib/auth';
 import { setPendingInvite, takeInviteFromUrl } from '@/lib/curation';
 import { useAcceptInvite, useInviteCheck } from '@/lib/hooks';
 import { ApiRequestError, errorMessage } from '@/lib/queryClient';
-import { openWorkspace } from '@/pages/Workspaces';
+import { openWorkspace } from '@/lib/workspace-nav';
 
 /**
  * Where a workspace invitation lands. The token sits after '#', is taken out of

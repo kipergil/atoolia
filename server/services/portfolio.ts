@@ -34,16 +34,35 @@ export function allowedEmbedIds(projects: Pick<ProjectRow, 'id' | 'embed_enabled
   return new Set(embedded.slice(0, limits.maxEmbeds).map((p) => p.id));
 }
 
-async function loadVisiblePage(storage: Storage, username: string, viewer: UserRow | null) {
+/**
+ * Reads the page and decides who may see it. `alongside` runs in parallel with
+ * the owner lookup, so a page costs one Directus round trip less; nothing it
+ * read is returned when the page turns out not to be visible.
+ */
+async function loadVisiblePage<T>(storage: Storage, username: string, viewer: UserRow | null, alongside: (profile: ProfileRow) => Promise<T>) {
   const profile = await storage.getProfileByUsername(username.toLowerCase());
   if (!profile) throw notFound('No such page');
-  const owner = await storage.getUserById(profile.owner);
+  const [owner, extra] = await Promise.all([storage.getUserById(profile.owner), alongside(profile)]);
   const isOwner = viewer?.id === profile.owner;
   // On a workspace, any active member sees the members-only page and projects; nobody else does.
   const isMember = Boolean(viewer && owner && isWorkspace(owner) && (await roleOn(storage, viewer, owner)));
   if (!profile.is_public && !isOwner && !isMember) throw notFound('No such page');
   const limits = limitsFor(owner?.tier);
-  return { profile, owner, isOwner, isMember, limits };
+  return { profile, owner, isOwner, isMember, limits, extra };
+}
+
+/**
+ * Just enough for a page's meta tags, as an anonymous visitor would see it:
+ * one read for a profile, two for a project, instead of the whole portfolio.
+ * Same visibility rules as the API below: anything not public is not found.
+ */
+export async function pageMetaSource(storage: Storage, username: string, slug?: string): Promise<{ profile: ProfileRow; project: ProjectRow | null }> {
+  const profile = await storage.getProfileByUsername(username.toLowerCase());
+  if (!profile || !profile.is_public) throw notFound('No such page');
+  if (slug === undefined) return { profile, project: null };
+  const project = await storage.getProjectBySlug(profile.owner, slug);
+  if (!project || project.status !== 'published' || membersOnly(project)) throw notFound('No such project');
+  return { profile, project };
 }
 
 export async function getPublicPortfolio(
@@ -52,12 +71,10 @@ export async function getPublicPortfolio(
   viewer: UserRow | null,
   identity: () => Promise<Identity | null> = async () => null,
 ): Promise<PublicPortfolio> {
-  const { profile, owner, isMember, limits } = await loadVisiblePage(storage, username, viewer);
-  const [all, categories, links] = await Promise.all([
-    storage.listProjects(profile.owner, { publishedOnly: true }),
-    storage.listCategories(profile.owner),
-    storage.listLinks(profile.owner, null),
-  ]);
+  const { profile, owner, isMember, limits, extra } = await loadVisiblePage(storage, username, viewer, (p) =>
+    Promise.all([storage.listProjects(p.owner, { publishedOnly: true }), storage.listCategories(p.owner), storage.listLinks(p.owner, null)]),
+  );
+  const [all, categories, links] = extra;
   // Filtered here, not in the query: a filter naming a field the schema lacks would fail the whole read.
   const rows = isMember ? all : all.filter((r) => !membersOnly(r));
   const joins = await storage.listProjectCategories(rows.map((r) => r.id));
@@ -79,8 +96,7 @@ export async function getPublicPortfolio(
 }
 
 export async function getPublicProject(storage: Storage, username: string, slug: string, viewer: UserRow | null): Promise<PublicProject> {
-  const { profile, isOwner, isMember, limits } = await loadVisiblePage(storage, username, viewer);
-  const row = await storage.getProjectBySlug(profile.owner, slug);
+  const { profile, isOwner, isMember, limits, extra: row } = await loadVisiblePage(storage, username, viewer, (p) => storage.getProjectBySlug(p.owner, slug));
   if (!row || (row.status !== 'published' && !isOwner)) throw notFound('No such project');
   if (membersOnly(row) && !isMember) throw notFound('No such project');
   const [detail, categories, published] = await Promise.all([

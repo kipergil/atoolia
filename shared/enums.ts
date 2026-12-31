@@ -119,3 +119,7 @@ export type ProjectSort = (typeof ProjectSort.values)[number];
 /** Image variants the file proxy will serve. Nothing else is accepted. */
 export const ImageVariant = defineEnum(['thumb', 'cover', 'full'], { thumb: 'Thumbnail', cover: 'Cover', full: 'Full' });
 export type ImageVariant = (typeof ImageVariant.values)[number];
+
+/** Directory sort orders. Here, not in schemas.ts, so the browser can use them without loading zod. */
+export const DirectorySort = ['newest', 'updated', 'name'] as const;
+export type DirectorySort = (typeof DirectorySort)[number];

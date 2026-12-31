@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ProjectKind } from '@shared/enums';
 import { PRICING } from '@shared/pricing';
-import { DirectorySort } from '@shared/schemas';
+import { DirectorySort } from '@shared/enums';
 import type { DirectoryMaker, DirectoryProject } from '@shared/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

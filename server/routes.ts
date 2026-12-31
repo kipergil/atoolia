@@ -216,22 +216,31 @@ export function apiRouter(deps: RouteDeps): Router {
       res.json(page);
     }),
   );
-  // A signed-in viewer may be a workspace member who sees members-only projects: never cache that answer.
-  const viewerCache = (res: Response, viewer: UserRow | null) => viewer && res.setHeader('Cache-Control', 'private, no-store');
+  /**
+   * A signed-in viewer may be the owner or a workspace member, who see more: their answer is never
+   * cached. An anonymous answer is the same for everyone, so Vercel's edge may keep it for half a
+   * minute. (The edge never serves or stores requests that carry an Authorization header, so
+   * signed-in people, owners checking their own page included, always get a fresh answer.)
+   * Set only on success: a not-found is not cached.
+   */
+  const publicCache = (res: Response, viewer: UserRow | null) =>
+    res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'public, max-age=0, s-maxage=30, stale-while-revalidate=300');
   router.get(
     '/public/u/:username',
     h(async (req, res) => {
       const viewer = await auth.getCurrentUser(req);
-      viewerCache(res, viewer);
-      res.json(await getPublicPortfolio(storage, req.params.username, viewer, () => auth.currentIdentity(req)));
+      const page = await getPublicPortfolio(storage, req.params.username, viewer, () => auth.currentIdentity(req));
+      publicCache(res, viewer);
+      res.json(page);
     }),
   );
   router.get(
     '/public/u/:username/:slug',
     h(async (req, res) => {
       const viewer = await auth.getCurrentUser(req);
-      viewerCache(res, viewer);
-      res.json(await getPublicProject(storage, req.params.username, req.params.slug, viewer));
+      const page = await getPublicProject(storage, req.params.username, req.params.slug, viewer);
+      publicCache(res, viewer);
+      res.json(page);
     }),
   );
   router.post(
