@@ -15,6 +15,10 @@ export interface TierLimits {
   customAccent: boolean;
   /** No “Built with Atoolia” badge or Atoolia footer on the member's public pages. */
   hideBranding: boolean;
+  /** Workspaces a person may create. A workspace runs on its creator's plan. */
+  maxWorkspaces: number;
+  /** Active members plus open invitations, per workspace. */
+  maxMembers: number;
 }
 
 export const LIMITS: Record<Tier, TierLimits> = {
@@ -28,6 +32,8 @@ export const LIMITS: Record<Tier, TierLimits> = {
     uploadsPerDay: 20,
     customAccent: false,
     hideBranding: false,
+    maxWorkspaces: 1,
+    maxMembers: 5,
   },
   pro: {
     maxProjects: 100,
@@ -39,6 +45,8 @@ export const LIMITS: Record<Tier, TierLimits> = {
     uploadsPerDay: 200,
     customAccent: true,
     hideBranding: true,
+    maxWorkspaces: 5,
+    maxMembers: 50,
   },
 };
 

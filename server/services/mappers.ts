@@ -37,6 +37,8 @@ export const toProject = (r: ProjectRow, categoryIds: string[] = []): Project =>
   feedbackEnabled: Boolean(r.feedback_enabled),
   sortOrder: r.sort_order ?? 0,
   categoryIds,
+  visibility: r.visibility ?? 'public',
+  createdBy: r.created_by ?? null,
   dateCreated: r.date_created ?? null,
   dateUpdated: r.date_updated ?? null,
 });

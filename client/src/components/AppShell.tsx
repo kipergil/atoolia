@@ -1,4 +1,6 @@
-import { Moon, Sun, UserCog } from 'lucide-react';
+import { Building2, Moon, Sun, UserCog } from 'lucide-react';
+import { WorkspaceRole } from '@shared/enums';
+import { can, type WorkspaceAction } from '@shared/workspaces';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Link, useLocation, useSearch } from 'wouter';
@@ -31,13 +33,16 @@ export function ThemeToggle() {
   );
 }
 
-const NAV = [
-  { href: '/dashboard', label: 'Projects' },
-  { href: '/dashboard/categories', label: 'Categories' },
-  { href: '/dashboard/page', label: 'Your page' },
-  { href: '/dashboard/preview', label: 'Preview' },
-  { href: '/dashboard/feedback', label: 'Feedback' },
-  { href: '/dashboard/billing', label: 'Plan' },
+/** Each section, with what a workspace role needs to see it. A person's own account sees them all. */
+const NAV: { href: string; label: string; needs: WorkspaceAction }[] = [
+  { href: '/dashboard', label: 'Projects', needs: 'dashboard' },
+  { href: '/dashboard/categories', label: 'Categories', needs: 'catalog.manage' },
+  { href: '/dashboard/page', label: 'Your page', needs: 'page.manage' },
+  { href: '/dashboard/preview', label: 'Preview', needs: 'dashboard' },
+  { href: '/dashboard/feedback', label: 'Feedback', needs: 'catalog.manage' },
+  { href: '/dashboard/members', label: 'Members', needs: 'members.manage' },
+  { href: '/dashboard/workspaces', label: 'Workspaces', needs: 'dashboard' },
+  { href: '/dashboard/billing', label: 'Plan', needs: 'dashboard' },
 ];
 
 /** The member area frame: wordmark, section nav, and the always-visible public link. */
@@ -46,11 +51,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const search = useSearch();
   const me = useMe();
   const managing = me.data?.managing ? managedPage() : null;
-  const nav = NAV.filter((item) => !(managing && item.href === '/dashboard/billing')).concat(
-    me.data?.isAdmin && !managing ? [{ href: '/dashboard/curated', label: 'Curated' }] : [],
-  );
+  const workspace = me.data?.workspace ?? null;
+  const nav = NAV.filter((item) => {
+    if (workspace) return item.href !== '/dashboard/billing' && item.href !== '/dashboard/workspaces' && can(workspace.role, item.needs);
+    if (managing) return item.href !== '/dashboard/billing' && item.href !== '/dashboard/members' && item.href !== '/dashboard/workspaces';
+    return item.href !== '/dashboard/members';
+  })
+    .map((item) => (workspace && item.href === '/dashboard/page' ? { ...item, label: 'Workspace page' } : item))
+    .concat(me.data?.isAdmin && !managing ? [{ href: '/dashboard/curated', label: 'Curated', needs: 'dashboard' }] : []);
 
-  const stopManaging = (to = '/dashboard/curated') => {
+  const stopManaging = (to = managedPage()?.workspace ? '/dashboard/workspaces' : '/dashboard/curated') => {
     setManagedPage(null);
     queryClient.clear();
     navigate(to);
@@ -58,7 +68,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The page was claimed (or is no longer curated) while being managed: back to the admin's own account.
   useEffect(() => {
     if (managedPage() && me.error instanceof ApiRequestError && me.error.status === 403) {
-      toast.info('That page has been claimed by its owner, so you are back on your own account.');
+      toast.info(
+        managedPage()?.workspace
+          ? 'You no longer have access to that workspace, so you are back on your own account.'
+          : 'That page has been claimed by its owner, so you are back on your own account.',
+      );
       stopManaging();
     }
   }, [me.error]);
@@ -69,18 +83,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [search]);
 
-  const feedback = useFeedback();
+  // Only roles that may read feedback ask for it.
+  const feedback = useFeedback(Boolean(me.data) && (!workspace || can(workspace.role, 'catalog.manage')));
   const unread = feedback.data?.filter((f) => f.status === 'new').length ?? 0;
   const isActive = (href: string) => (href === '/dashboard' ? location === href || location.startsWith('/dashboard/projects') : location.startsWith(href));
 
   return (
     <div className="min-h-dvh">
-      {managing && (
+      {(managing || workspace) && (
         <div role="status" className="bg-foreground text-background">
           <div className="container flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <span className="flex items-center gap-2">
-              <UserCog aria-hidden className="h-4 w-4" />
-              Editing <span className="font-semibold">{managing.displayName}</span>&rsquo;s page for them
+              {workspace ? (
+                <>
+                  <Building2 aria-hidden className="h-4 w-4" />
+                  Workspace <span className="font-semibold">{workspace.name}</span>
+                  <span className="rounded bg-background/15 px-1.5 text-xs">{WorkspaceRole.labels[workspace.role]}</span>
+                </>
+              ) : (
+                <>
+                  <UserCog aria-hidden className="h-4 w-4" />
+                  Editing <span className="font-semibold">{managing?.displayName}</span>&rsquo;s page for them
+                </>
+              )}
             </span>
             <button type="button" onClick={() => stopManaging()} className="pressable rounded px-2 py-1 font-semibold underline underline-offset-4 hover:bg-background/10">
               Back to my account

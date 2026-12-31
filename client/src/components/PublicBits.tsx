@@ -1,5 +1,5 @@
 import { track } from '@/lib/analytics';
-import { ArrowLeft, ArrowRight, ArrowUpRight, MonitorPlay } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, MonitorPlay, Lock } from 'lucide-react';
 import { displayImage } from '@shared/logic';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
@@ -154,6 +154,12 @@ function Meta({ project, categories }: { project: Project; categories: Category[
       {project.embedEnabled && (
         <Badge variant="outline" className="border-primary/40 text-primary">
           <MonitorPlay className="h-3 w-3" aria-hidden /> Live
+        </Badge>
+      )}
+      {/* Only members are ever sent these; the badge tells them it is not public. */}
+      {project.visibility === 'members' && (
+        <Badge variant="outline" className="border-accent/50">
+          <Lock className="h-3 w-3" aria-hidden /> Members only
         </Badge>
       )}
       {names.map((c) => (

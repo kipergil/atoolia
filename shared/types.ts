@@ -1,4 +1,4 @@
-import type { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, ScreenshotStatus, Tier } from './enums';
+import type { FeedbackStatus, LinkPlatform, MemberSource, MemberStatus, PageAccent, PageLayout, ProjectKind, ProjectStatus, ProjectVisibility, ScreenshotStatus, Tier, WorkspaceRole } from './enums';
 import type { TierLimits } from './limits';
 
 /** API shapes (camelCase). Storage rows are snake_case and never leave the server. */
@@ -63,6 +63,10 @@ export interface Project {
   feedbackEnabled: boolean;
   sortOrder: number;
   categoryIds: string[];
+  /** 'members': only the workspace's members see it. Always 'public' on a person's own page. */
+  visibility: ProjectVisibility;
+  /** Who added it (an account id); lets contributors edit only their own. */
+  createdBy: string | null;
   dateCreated: string | null;
   dateUpdated: string | null;
 }
@@ -104,6 +108,84 @@ export interface Me {
   managing: boolean;
   /** Set up by an admin and not yet claimed. */
   curated: boolean;
+  /** The signed-in person (not the account being managed). */
+  personId: string;
+  /** Set while managing a workspace: which one, and the person's role in it. */
+  workspace: { id: string; name: string; username: string; role: WorkspaceRole } | null;
+}
+
+/** A workspace the signed-in person belongs to. */
+export interface MyWorkspace {
+  id: string;
+  name: string;
+  username: string;
+  role: WorkspaceRole;
+  isPublic: boolean;
+  memberCount: number;
+}
+/** An invitation waiting for the signed-in person (matched by their verified email). */
+export interface PendingInvite {
+  id: string;
+  workspaceId: string;
+  workspaceName: string;
+  role: WorkspaceRole;
+  expiresAt: string | null;
+}
+export interface Workspaces {
+  workspaces: MyWorkspace[];
+  invitations: PendingInvite[];
+  /** How many more this person may create on their plan. */
+  canCreate: number;
+}
+
+export interface WorkspaceMember {
+  id: string;
+  accountId: string;
+  name: string | null;
+  email: string | null;
+  role: WorkspaceRole;
+  status: MemberStatus;
+  source: MemberSource;
+  joinedAt: string | null;
+  isMe: boolean;
+}
+export interface WorkspaceInvite {
+  id: string;
+  email: string;
+  role: WorkspaceRole;
+  source: MemberSource;
+  expiresAt: string | null;
+  invitedBy: string | null;
+  dateCreated: string | null;
+}
+export interface WorkspaceAdmin {
+  id: string;
+  name: string;
+  username: string;
+  myRole: WorkspaceRole;
+  joinDomains: string[];
+  joinRole: WorkspaceRole;
+  members: WorkspaceMember[];
+  invites: WorkspaceInvite[];
+  seats: { used: number; max: number };
+}
+/** A freshly made invitation: the link carries the token, shown once. */
+export interface IssuedInvite {
+  email: string;
+  role: WorkspaceRole;
+  url: string;
+  expiresAt: string;
+}
+export interface InviteResult {
+  issued: IssuedInvite[];
+  /** Already members, or lines that were not an email. */
+  skipped: { line: string; reason: string }[];
+}
+export interface InviteCheck {
+  workspaceName: string;
+  username: string;
+  role: WorkspaceRole;
+  email: string;
 }
 
 export type CuratedStatus = 'no_link' | 'link_open' | 'link_expired' | 'claimed';
@@ -136,6 +218,8 @@ export interface PublicPortfolio {
   projects: Project[];
   /** Free pages carry the “Built with Atoolia” badge and footer; Pro pages do not. */
   showBranding: boolean;
+  /** Present on a workspace's page: the viewer's place in it. */
+  workspace?: { id: string; role: WorkspaceRole | null; canJoin: boolean };
 }
 
 export interface PublicProject {

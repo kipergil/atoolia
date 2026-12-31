@@ -78,6 +78,9 @@ export const SERVICE_PERMISSIONS: PermissionDef[] = [
   ...crud('vitrin_uploads', ['create', 'read']),
   // Claim links are revoked or marked used, never deleted.
   ...crud('vitrin_claims', ['create', 'read', 'update'], presentAnd('vitrin_claims', { token_hash: { _nempty: true } })),
+  // Workspaces: membership rows are never deleted (removed members keep status 'removed').
+  ...crud('vitrin_members', ['create', 'read', 'update'], presentAnd('vitrin_members', { workspace: { _nnull: true } })),
+  ...crud('vitrin_invites', ['create', 'read', 'update'], presentAnd('vitrin_invites', { token_hash: { _nempty: true } })),
   // Files: only the ones this service account uploaded. Other projects' files stay invisible.
   { collection: 'directus_files', action: 'create', fields: ['*'], permissions: null, validation: null },
   { collection: 'directus_files', action: 'read', fields: ['*'], permissions: OWN_FILES, validation: null },

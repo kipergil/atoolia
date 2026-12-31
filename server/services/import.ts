@@ -41,7 +41,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
-export async function importLinks(storage: Storage, user: UserRow, text: string, fetchMeta: MetaFetcher): Promise<ImportResult> {
+export async function importLinks(storage: Storage, user: UserRow, text: string, fetchMeta: MetaFetcher, createdBy?: string): Promise<ImportResult> {
   const parsed = parseImportLinks(text);
   if (!parsed.urls.length) throw badRequest('No links found. Paste one https:// address per line.');
 
@@ -75,6 +75,7 @@ export async function importLinks(storage: Storage, user: UserRow, text: string,
     try {
       const row = await storage.createProject({
         owner: user.id,
+        created_by: createdBy ?? user.id,
         title,
         slug,
         summary: description ? clipText(description, 240) : null,

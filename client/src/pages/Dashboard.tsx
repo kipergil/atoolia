@@ -16,6 +16,7 @@ import { PageHeader, UsageMeter } from '@/components/AppShell';
 import { DisclosureSection } from '@/components/DisclosureSection';
 import { Field, NativeSelect } from '@/components/Field';
 import { LockedHint } from '@/components/LockedHint';
+import { useAccess } from '@/lib/access';
 import { useCreateProject, useImportLinks, useMe, useProjects, useReorderProjects, useUpdateProject, useUrlPreview } from '@/lib/hooks';
 import { errorMessage } from '@/lib/queryClient';
 import { imageUrl } from '@/lib/utils';
@@ -302,6 +303,8 @@ interface Reorder {
  * where native drag-and-drop does not work).
  */
 function ProjectList({ projects, username }: { projects: Project[]; username: string }) {
+  const access = useAccess();
+  const canReorder = access.can('catalog.manage');
   const reorder = useReorderProjects();
   const [dragging, setDragging] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -316,10 +319,18 @@ function ProjectList({ projects, username }: { projects: Project[]; username: st
   };
   return (
     <>
-      <p className="mb-2 text-sm text-muted-foreground">Drag to reorder. Your page shows projects in this order by default.</p>
+      <p className="mb-2 text-sm text-muted-foreground">
+        {canReorder ? 'Drag to reorder. Your page shows projects in this order by default.' : 'You can edit the projects you added. Editors and admins can change the rest.'}
+      </p>
       <ul className="divide-y border-y">
         {projects.map((p, index) => (
-          <ProjectRow key={p.id} project={p} username={username} order={{ index, total: projects.length, move, dragging, setDragging }} />
+          <ProjectRow
+            key={p.id}
+            project={p}
+            username={username}
+            editable={access.can('project.edit', p)}
+            order={canReorder ? { index, total: projects.length, move, dragging, setDragging } : null}
+          />
         ))}
       </ul>
       <p className="sr-only" aria-live="polite">
@@ -329,15 +340,26 @@ function ProjectList({ projects, username }: { projects: Project[]; username: st
   );
 }
 
-function ProjectRow({ project, username, order }: { project: Project; username: string; order: Reorder }) {
+/** A link to the editor when the person may edit the project; plain content when they may not. */
+function EditLink({ editable, href, className, label, children }: { editable: boolean; href: string; className: string; label?: string; children: React.ReactNode }) {
+  return editable ? (
+    <Link href={href} className={className} aria-label={label}>
+      {children}
+    </Link>
+  ) : (
+    <div className={className.replace('pressable', '').replace('hover:underline', '')}>{children}</div>
+  );
+}
+
+function ProjectRow({ project, username, editable, order }: { project: Project; username: string; editable: boolean; order: Reorder | null }) {
   const update = useUpdateProject(project.id);
   const published = project.status === 'published';
-  const { index, total, move, dragging, setDragging } = order;
+  const { index, total, move, dragging, setDragging } = order ?? { index: 0, total: 0, move: () => {}, dragging: null, setDragging: () => {} };
   const [over, setOver] = useState(false);
   return (
     <li
       className={`flex items-center gap-3 py-4 transition-colors sm:gap-4 ${dragging === index ? 'opacity-50' : ''} ${over && dragging !== null && dragging !== index ? 'bg-primary/5' : ''}`}
-      draggable
+      draggable={Boolean(order)}
       onDragStart={(e) => {
         setDragging(index);
         e.dataTransfer.effectAllowed = 'move';
@@ -361,7 +383,7 @@ function ProjectRow({ project, username, order }: { project: Project; username: 
         setDragging(null);
       }}
     >
-      <div className="flex shrink-0 items-center gap-0.5">
+      {order && <div className="flex shrink-0 items-center gap-0.5">
         <GripVertical aria-hidden className="hidden h-5 w-5 cursor-grab text-muted-foreground/60 sm:block" />
         <div className="flex flex-col">
           <Button type="button" variant="ghost" size="icon" className="h-6 w-6" aria-label={`Move ${project.title} up`} disabled={index === 0} onClick={() => move(index, index - 1)}>
@@ -371,8 +393,8 @@ function ProjectRow({ project, username, order }: { project: Project; username: 
             <ChevronDown />
           </Button>
         </div>
-      </div>
-      <Link href={`/dashboard/projects/${project.id}`} className="pressable block aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-32" aria-label={`Edit ${project.title}`}>
+      </div>}
+      <EditLink editable={editable} href={`/dashboard/projects/${project.id}`} className="pressable block aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-32" label={`Edit ${project.title}`}>
         {displayImage(project) ? (
           <img src={imageUrl(displayImage(project)!, 'thumb')} alt="" className="h-full w-full object-cover" />
         ) : (
@@ -380,22 +402,24 @@ function ProjectRow({ project, username, order }: { project: Project; username: 
             {project.title.slice(0, 1).toUpperCase()}
           </span>
         )}
-      </Link>
+      </EditLink>
       <div className="min-w-0 flex-1">
-        <Link href={`/dashboard/projects/${project.id}`} className="line-clamp-2 break-words font-display text-lg font-semibold leading-snug hover:underline">
+        <EditLink editable={editable} href={`/dashboard/projects/${project.id}`} className="line-clamp-2 break-words font-display text-lg font-semibold leading-snug hover:underline">
           {project.title}
-        </Link>
+        </EditLink>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <Badge variant="secondary">{ProjectKind.labels[project.kind]}</Badge>
           {project.embedEnabled && <Badge variant="outline">Live embed</Badge>}
           {project.featured && <Badge variant="outline">Featured</Badge>}
+          {project.visibility === 'members' && <Badge variant="outline">Members only</Badge>}
+          {!editable && <Badge variant="outline">View only</Badge>}
         </div>
       </div>
       <label className="flex shrink-0 items-center gap-2 text-sm">
         <span className={`hidden sm:inline ${published ? 'text-success' : 'text-muted-foreground'}`}>{published ? 'Published' : 'Draft'}</span>
         <Switch
           checked={published}
-          disabled={update.isPending}
+          disabled={update.isPending || !editable}
           aria-label={`${project.title} is ${published ? 'published' : 'a draft'}`}
           onCheckedChange={(on) => update.mutate({ status: on ? 'published' : 'draft' }, { onError: (error) => toast.error(errorMessage(error)) })}
         />

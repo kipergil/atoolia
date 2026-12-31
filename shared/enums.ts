@@ -16,6 +16,37 @@ function defineEnum<const V extends readonly string[]>(values: V, labels: Record
 export const Tier = defineEnum(['free', 'pro'], { free: 'Free', pro: 'Pro' });
 export type Tier = (typeof Tier.values)[number];
 
+/** A person's own account, or a shared workspace that several people manage. */
+export const AccountKind = defineEnum(['person', 'workspace'], { person: 'Person', workspace: 'Workspace' });
+export type AccountKind = (typeof AccountKind.values)[number];
+
+/** Highest first. What each role may do is decided in shared/workspaces.ts, once. */
+export const WorkspaceRole = defineEnum(['owner', 'admin', 'editor', 'contributor', 'viewer'], {
+  owner: 'Owner',
+  admin: 'Admin',
+  editor: 'Editor',
+  contributor: 'Contributor',
+  viewer: 'Viewer',
+});
+export type WorkspaceRole = (typeof WorkspaceRole.values)[number];
+
+export const MemberStatus = defineEnum(['active', 'suspended', 'removed'], { active: 'Active', suspended: 'Suspended', removed: 'Removed' });
+export type MemberStatus = (typeof MemberStatus.values)[number];
+
+/** How someone came to be a member. 'sso' is reserved for directory sync. */
+export const MemberSource = defineEnum(['created', 'invite', 'import', 'domain', 'sso'], {
+  created: 'Created the workspace',
+  invite: 'Invited',
+  import: 'Imported',
+  domain: 'Joined with company email',
+  sso: 'Company sign-in',
+});
+export type MemberSource = (typeof MemberSource.values)[number];
+
+/** 'members' projects are seen only by the workspace's members: never by visitors, the directory or search engines. */
+export const ProjectVisibility = defineEnum(['public', 'members'], { public: 'Everyone', members: 'Members only' });
+export type ProjectVisibility = (typeof ProjectVisibility.values)[number];
+
 export const ProjectKind = defineEnum(['app', 'website', 'dashboard', 'script', 'widget', 'library', 'other'], {
   app: 'App',
   website: 'Website',

@@ -84,6 +84,7 @@ export async function applyStripeEvent(storage: Storage, event: Stripe.Event, st
       // subscription it created was already cancelled.
       const tier = paid ? await currentTierForCustomer(stripe, customer) : null;
       await storage.updateUserBilling(user.id, { stripe_customer_id: customer, ...(tier && tier !== user.tier ? { tier } : {}) });
+      if (tier) await syncWorkspaceTiers(storage, user.id, tier);
       return tier ? `customer linked, member tier is ${tier}` : 'customer linked, awaiting payment';
     }
     case 'customer.subscription.created':
@@ -94,9 +95,17 @@ export async function applyStripeEvent(storage: Storage, event: Stripe.Event, st
       if (!user || !customer) return 'ignored: no member for that customer';
       const tier = await currentTierForCustomer(stripe, customer);
       if (tier !== user.tier) await storage.updateUserBilling(user.id, { tier });
+      await syncWorkspaceTiers(storage, user.id, tier);
       return `member tier is ${tier}`;
     }
     default:
       return 'ignored';
+  }
+}
+
+/** A workspace runs on the plan of the person who pays for it: their tier change carries over, here and nowhere else. */
+async function syncWorkspaceTiers(storage: Storage, personId: string, tier: Tier): Promise<void> {
+  for (const ws of await storage.listWorkspacesBilledTo(personId).catch(() => [])) {
+    if (ws.tier !== tier) await storage.updateUserBilling(ws.id, { tier });
   }
 }

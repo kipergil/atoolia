@@ -1,13 +1,20 @@
-import { Search } from 'lucide-react';
+import { Building2, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ProjectSort } from '@shared/enums';
+import { toast } from 'sonner';
+import { useLocation } from 'wouter';
+import { ProjectSort, WorkspaceRole } from '@shared/enums';
+import type { PublicPortfolio as PublicPortfolioData } from '@shared/types';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { filterProjects, sortProjects } from '@shared/logic';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/Field';
 import { ShareButton } from '@/components/ShareButton';
 import { ClaimBar, usePageClaim } from '@/components/ClaimBar';
 import { Avatar, MissingPage, PortfolioSkeleton, ProjectCard, PublicFrame, SocialLinks } from '@/components/PublicBits';
-import { usePortfolio } from '@/lib/hooks';
+import { useJoinWorkspace, usePortfolio } from '@/lib/hooks';
+import { errorMessage } from '@/lib/queryClient';
+import { openWorkspace } from '@/pages/Workspaces';
 import { cn } from '@/lib/utils';
 
 export default function PublicPortfolio({ username }: { username: string }) {
@@ -45,6 +52,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
         </div>
         {profile.bio && <p className="max-w-prose whitespace-pre-line text-muted-foreground">{profile.bio}</p>}
         <SocialLinks links={links} className="justify-center" />
+        {data.workspace && <WorkspacePlace place={data.workspace} name={profile.displayName} />}
         <ShareButton
           subject={{ kind: 'profile', title: profile.displayName, description: profile.headline ?? profile.bio, url: `${window.location.origin}/u/${profile.username}` }}
         />
@@ -130,5 +138,30 @@ export default function PublicPortfolio({ username }: { username: string }) {
         </>
       )}
     </PublicFrame>
+  );
+}
+
+/** On a workspace's page: the viewer's role there, or a Join button when their company email lets them in. */
+function WorkspacePlace({ place, name }: { place: NonNullable<PublicPortfolioData['workspace']>; name: string }) {
+  const join = useJoinWorkspace();
+  const [, navigate] = useLocation();
+  if (place.role) return <Badge variant="secondary">You are {WorkspaceRole.labels[place.role].toLowerCase()} here</Badge>;
+  if (!place.canJoin) return null;
+  return (
+    <Button
+      size="sm"
+      disabled={join.isPending}
+      onClick={() =>
+        join.mutate(place.id, {
+          onSuccess: (ws) => {
+            toast.success(`You joined ${name}.`);
+            openWorkspace(ws, navigate);
+          },
+          onError: (e) => toast.error(errorMessage(e)),
+        })
+      }
+    >
+      <Building2 /> Join {name}
+    </Button>
   );
 }

@@ -118,6 +118,25 @@ A member is in it only when their profile is public **and** `listed`; of their p
 whose own `listed` is not false. The same switch drives search engines: an unlisted page is served with
 `<meta name="robots" content="noindex">`. Directory responses are cached at the CDN for 30 seconds.
 
+## Workspaces (teams, studios, agencies)
+
+A workspace is a shared account (`vitrin_users.kind = 'workspace'`) with its own page, projects and categories. Its people are rows in `vitrin_members`; the dashboard switches onto a workspace by sending `x-act-as`, and every route checks the member's role on each request (`shared/workspaces.ts`, enforced in `server/routes.ts`).
+
+| Role | May |
+|---|---|
+| Owner | Everything, including other owners and admins |
+| Admin | The page, members, invitations, company-email joining |
+| Editor | Every project, category, link and feedback |
+| Contributor | Add projects; edit only the ones they added |
+| Viewer | See members-only projects; no dashboard |
+
+- **Invitations** (`vitrin_invites`) are links an admin copies and sends: single use, 14 days, locked to one email that must be verified in Clerk. Only a SHA-256 of the token is stored. Bulk import takes one `email, role` per line.
+- **Company email**: admins list domains; anyone signed in with a verified email there gets a Join button on the workspace page, at a role up to editor.
+- **Members-only projects** are filtered in code from the public page, the project page and the directory; signed-in answers are sent `Cache-Control: private, no-store`.
+- **Rules**: a workspace always keeps an active owner; suspended people cannot rejoin by invitation or domain; removed people are kept as `status = removed`, never deleted.
+- **Plan**: a workspace runs on its creator's plan (`billing_owner`); the Stripe webhook carries the payer's tier changes to their workspaces. Free: 1 workspace, 5 seats. Pro: 5 workspaces, 50 seats each (seats count open invitations).
+- **SSO**: `vitrin_members.source` already has `sso` for a later directory sync; nothing writes it yet.
+
 ## Plans
 
 | | Free | Pro (£3/mo) |

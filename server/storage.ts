@@ -13,7 +13,7 @@ import {
   updateItem,
   uploadFiles,
 } from '@directus/sdk';
-import type { FeedbackStatus, ImageVariant, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, ScreenshotStatus, Tier } from '../shared/enums';
+import type { AccountKind, FeedbackStatus, ImageVariant, LinkPlatform, MemberSource, MemberStatus, PageAccent, PageLayout, ProjectKind, ProjectStatus, ProjectVisibility, ScreenshotStatus, Tier, WorkspaceRole } from '../shared/enums';
 import { directusErrorCode, directusStatus, type DirectusClient } from './lib/directus';
 import { SchemaGuard } from './lib/schema-guard';
 
@@ -28,6 +28,36 @@ export interface UserRow {
   /** Set up by an admin, not yet claimed. Absent before the migration. */
   curated?: boolean | null;
   claimed_at?: string | null;
+  /** Absent before the migration: read as 'person'. */
+  kind?: AccountKind | null;
+  billing_owner?: string | null;
+  join_domains?: string | null;
+  join_role?: WorkspaceRole | null;
+}
+export interface MemberRow {
+  id: string;
+  workspace: string;
+  user: string;
+  role: WorkspaceRole;
+  status: MemberStatus;
+  source: MemberSource | null;
+  invited_by: string | null;
+  joined_at: string | null;
+  date_created: string | null;
+}
+export interface InviteRow {
+  id: string;
+  workspace: string;
+  email: string;
+  role: WorkspaceRole;
+  source: MemberSource | null;
+  token_hash: string;
+  expires_at: string | null;
+  used_at: string | null;
+  used_by: string | null;
+  revoked_at: string | null;
+  invited_by: string | null;
+  date_created: string | null;
 }
 export interface ClaimRow {
   id: string;
@@ -80,6 +110,8 @@ export interface ProjectRow {
   /** Admin pick for the home page's Featured tab. Members never write it. */
   home_pick?: boolean | null;
   home_pick_at?: string | null;
+  visibility?: ProjectVisibility | null;
+  created_by?: string | null;
   feedback_enabled: boolean;
   sort_order: number | null;
   date_created: string | null;
@@ -137,16 +169,20 @@ const C = {
   feedback: 'vitrin_feedback',
   uploads: 'vitrin_uploads',
   claims: 'vitrin_claims',
+  members: 'vitrin_members',
+  invites: 'vitrin_invites',
 } as const;
 
 const F = {
-  users: ['id', 'external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id', 'curated', 'claimed_at'],
+  users: ['id', 'external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id', 'curated', 'claimed_at', 'kind', 'billing_owner', 'join_domains', 'join_role'],
+  members: ['id', 'workspace', 'user', 'role', 'status', 'source', 'invited_by', 'joined_at', 'date_created'],
+  invites: ['id', 'workspace', 'email', 'role', 'source', 'token_hash', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'invited_by', 'date_created'],
   claims: ['id', 'account', 'token_hash', 'email', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'created_by', 'date_created'],
   profiles: ['id', 'owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'],
   projects: [
     'id', 'owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url',
     'embed_url', 'embed_enabled', 'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at',
-    'featured', 'listed', 'home_pick', 'home_pick_at', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated',
+    'featured', 'listed', 'home_pick', 'home_pick_at', 'visibility', 'created_by', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated',
   ],
   categories: ['id', 'owner', 'name', 'slug', 'sort_order'],
   projectCategories: ['id', 'project', 'category'],
@@ -275,6 +311,70 @@ export class Storage {
     return this.patch<ClaimRow>(C.claims, F.claims, id, data);
   }
 
+  // ---- workspaces ------------------------------------------------------------------
+
+  /** A workspace's own account row and its settings. Workspaces service only. */
+  createWorkspaceAccount(data: Insert<UserRow>) {
+    return this.insert<UserRow>(C.users, F.users, data);
+  }
+  updateWorkspaceSettings(id: string, data: Partial<Pick<UserRow, 'join_domains' | 'join_role' | 'name'>>) {
+    return this.patch<UserRow>(C.users, F.users, id, data);
+  }
+  getUsersByIds(ids: string[]) {
+    if (!ids.length) return Promise.resolve([] as UserRow[]);
+    return this.list<UserRow>(C.users, F.users, { filter: { id: { _in: ids } } });
+  }
+  /** Workspaces whose plan follows this person. The Stripe webhook keeps their tier in step. */
+  listWorkspacesBilledTo(personId: string) {
+    return this.list<UserRow>(C.users, F.users, { filter: { _and: [{ kind: { _eq: 'workspace' } }, { billing_owner: { _eq: personId } }] } });
+  }
+  /** Workspaces with company-email joining switched on. */
+  listWorkspacesWithJoinDomains() {
+    return this.list<UserRow>(C.users, F.users, { filter: { _and: [{ kind: { _eq: 'workspace' } }, { join_domains: { _nempty: true } }] } });
+  }
+
+  getMembership(workspace: string, user: string) {
+    return this.one<MemberRow>(C.members, F.members, { _and: [{ workspace: { _eq: workspace } }, { user: { _eq: user } }] });
+  }
+  getMember(id: string) {
+    return this.one<MemberRow>(C.members, F.members, { id: { _eq: id } });
+  }
+  listMembers(workspace: string) {
+    return this.list<MemberRow>(C.members, F.members, { filter: { workspace: { _eq: workspace } }, sort: ['date_created'] });
+  }
+  listMembershipsOf(user: string) {
+    return this.list<MemberRow>(C.members, F.members, { filter: { _and: [{ user: { _eq: user } }, { status: { _eq: 'active' } }] } });
+  }
+  countActiveMembers(workspace: string) {
+    return this.count(C.members, { _and: [{ workspace: { _eq: workspace } }, { status: { _eq: 'active' } }] });
+  }
+  createMember(data: Insert<MemberRow>) {
+    return this.insert<MemberRow>(C.members, F.members, data);
+  }
+  updateMember(id: string, data: Partial<Pick<MemberRow, 'role' | 'status' | 'source' | 'invited_by' | 'joined_at'>>) {
+    return this.patch<MemberRow>(C.members, F.members, id, data);
+  }
+
+  createInvite(data: Insert<InviteRow>) {
+    return this.insert<InviteRow>(C.invites, F.invites, data);
+  }
+  getInvite(id: string) {
+    return this.one<InviteRow>(C.invites, F.invites, { id: { _eq: id } });
+  }
+  getInviteByHash(tokenHash: string) {
+    return this.one<InviteRow>(C.invites, F.invites, { token_hash: { _eq: tokenHash } });
+  }
+  /** Not used, not revoked. Expiry is the caller's to judge. */
+  listOpenInvites(filter: { workspace?: string; email?: string }) {
+    const clauses: Filter[] = [{ used_at: { _null: true } }, { revoked_at: { _null: true } }];
+    if (filter.workspace) clauses.push({ workspace: { _eq: filter.workspace } });
+    if (filter.email) clauses.push({ email: { _eq: filter.email } });
+    return this.list<InviteRow>(C.invites, F.invites, { filter: { _and: clauses }, sort: ['-date_created'] });
+  }
+  updateInvite(id: string, data: Partial<Pick<InviteRow, 'used_at' | 'used_by' | 'revoked_at'>>) {
+    return this.patch<InviteRow>(C.invites, F.invites, id, data);
+  }
+
   /** Tier and Stripe linkage. Called by the Stripe webhook service and nothing else. */
   updateUserBilling(id: string, data: Partial<Pick<UserRow, 'tier' | 'stripe_customer_id'>>) {
     return this.patch<UserRow>(C.users, F.users, id, data);
@@ -313,6 +413,8 @@ export class Storage {
       { owner: { _in: opts.owners } },
       { status: { _eq: 'published' } },
       { _or: [{ listed: { _eq: true } }, { listed: { _null: true } }] },
+      // A workspace's members-only projects never reach the directory.
+      { _or: [{ visibility: { _eq: 'public' } }, { visibility: { _null: true } }] },
     ];
     if (opts.kind) clauses.push({ kind: { _eq: opts.kind } });
     if (opts.picked) clauses.push({ home_pick: { _eq: true } });

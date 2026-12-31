@@ -60,7 +60,13 @@ const PROJECT_COLUMNS = {
   listed: 'listed',
   feedbackEnabled: 'feedback_enabled',
   sortOrder: 'sort_order',
+  visibility: 'visibility',
 } as const;
+
+/** Members-only needs members: on a person's own page it would hide the project from everyone. */
+function assertVisibilityFits(user: UserRow, visibility: string | undefined) {
+  if (visibility === 'members' && user.kind !== 'workspace') throw badRequest('Members-only projects are for workspaces');
+}
 
 export async function listProjects(storage: Storage, user: UserRow): Promise<Project[]> {
   const rows = await storage.listProjects(user.id);
@@ -81,7 +87,8 @@ export async function projectDetail(storage: Storage, row: ProjectRow): Promise<
   };
 }
 
-export async function createProject(storage: Storage, user: UserRow, input: ProjectCreate): Promise<ProjectDetail> {
+export async function createProject(storage: Storage, user: UserRow, input: ProjectCreate, opts: { createdBy?: string } = {}): Promise<ProjectDetail> {
+  assertVisibilityFits(user, input.visibility);
   await quota.assertCanCreateProject(storage, user);
   const embedEnabled = Boolean(input.embedEnabled && input.embedUrl);
   if (embedEnabled) await quota.assertCanEnableEmbed(storage, user);
@@ -93,6 +100,7 @@ export async function createProject(storage: Storage, user: UserRow, input: Proj
   const row = await storage.createProject({
     ...toRowPatch(input, PROJECT_COLUMNS),
     owner: user.id,
+    created_by: opts.createdBy ?? user.id,
     slug,
     embed_enabled: embedEnabled,
     // A link means the screenshot job has something to capture.
@@ -103,6 +111,7 @@ export async function createProject(storage: Storage, user: UserRow, input: Proj
 }
 
 export async function updateProject(storage: Storage, user: UserRow, id: string, input: ProjectUpdate): Promise<ProjectDetail> {
+  assertVisibilityFits(user, input.visibility);
   const existing = await loadOwnedProject(storage, user, id);
   const patch = toRowPatch(input, PROJECT_COLUMNS);
 

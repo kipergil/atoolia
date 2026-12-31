@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus } from './enums';
+import { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, ProjectVisibility, WorkspaceRole } from './enums';
 import { isReservedUsername, parseEmbedInput } from './logic';
 import { resolveSocialLink, socialLinkError } from './social';
+import { DOMAIN_JOIN_ROLES } from './workspaces';
 
 const trimmed = (max: number) => z.string().trim().max(max);
 
@@ -77,6 +78,8 @@ const projectFields = {
   feedbackEnabled: z.boolean(),
   sortOrder: z.number().int().min(0).max(100000),
   categoryIds: z.array(id).max(30),
+  /** Only meaningful in a workspace: 'members' keeps it off the public page, the directory and search. */
+  visibility: z.enum(ProjectVisibility.values),
 };
 
 export const projectCreateSchema = z
@@ -97,6 +100,7 @@ export const projectCreateSchema = z
     feedbackEnabled: projectFields.feedbackEnabled.optional(),
     sortOrder: projectFields.sortOrder.optional(),
     categoryIds: projectFields.categoryIds.optional(),
+    visibility: projectFields.visibility.optional(),
   })
   .strict();
 export type ProjectCreate = z.infer<typeof projectCreateSchema>;
@@ -191,3 +195,34 @@ export const claimLinkSchema = z.object({
 export const claimTokenSchema = z.object({ token: z.string().trim().min(20).max(200) });
 
 export const CLAIM_LINK_DAYS = 30;
+
+// ---- workspaces ----------------------------------------------------------------------
+
+export const workspaceCreateSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Name the workspace').max(80),
+    username: usernameSchema,
+    /** Who can open the workspace page: everyone, or only its members. */
+    isPublic: z.boolean().default(false),
+  })
+  .strict();
+
+const role = z.enum(WorkspaceRole.values);
+const email = z.string().trim().toLowerCase().max(254).email('Enter a valid email');
+
+export const inviteCreateSchema = z.object({ email, role: role.default('viewer'), days: z.coerce.number().int().min(1).max(90).default(14) }).strict();
+/** Pasted "email, role" lines; parseInviteList decides what counts. */
+export const inviteImportSchema = z.object({ text: z.string().max(20000), role: role.default('viewer') }).strict();
+export const memberUpdateSchema = z
+  .object({ role: role.optional(), status: z.enum(['active', 'suspended']).optional() })
+  .strict()
+  .refine((v) => v.role !== undefined || v.status !== undefined, 'Nothing to change');
+export const workspaceSettingsSchema = z
+  .object({
+    /** Company email domains whose people may join themselves, e.g. "acme.com, acme.co.uk". Empty switches it off. */
+    joinDomains: z.string().max(500),
+    joinRole: z.enum(DOMAIN_JOIN_ROLES),
+  })
+  .partial()
+  .strict();
+export const inviteTokenSchema = z.object({ token: z.string().trim().min(20).max(200) }).strict();

@@ -211,9 +211,9 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
   const fake = new FakeDirectus();
   const def = (collection: string, fields: string[], extra: { unique?: string[]; defaults?: Row } = {}) =>
     fake.define(collection, fields.filter((f) => !(opts.without?.[collection] ?? []).includes(f)), extra);
-  def('vitrin_users', ['external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id', 'curated', 'claimed_at', 'date_created'], {
+  def('vitrin_users', ['external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id', 'curated', 'claimed_at', 'kind', 'billing_owner', 'join_domains', 'join_role', 'date_created'], {
     unique: ['external_user_id'],
-    defaults: { tier: 'free', is_admin: false, curated: false, claimed_at: null },
+    defaults: { tier: 'free', is_admin: false, curated: false, claimed_at: null, kind: 'person', billing_owner: null, join_domains: null, join_role: 'viewer' },
   });
   def('vitrin_profiles', ['owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'], {
     unique: ['owner', 'username'],
@@ -222,9 +222,9 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
   def(
     'vitrin_projects',
     ['owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url', 'embed_url', 'embed_enabled',
-      'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'featured', 'listed', 'home_pick', 'home_pick_at', 'feedback_enabled',
+      'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'featured', 'listed', 'home_pick', 'home_pick_at', 'visibility', 'created_by', 'feedback_enabled',
       'sort_order', 'date_created', 'date_updated'],
-    { defaults: { kind: 'app', status: 'draft', embed_enabled: false, featured: false, listed: true, home_pick: false, home_pick_at: null, feedback_enabled: true, sort_order: 0 } },
+    { defaults: { kind: 'app', status: 'draft', embed_enabled: false, featured: false, listed: true, home_pick: false, home_pick_at: null, visibility: 'public', created_by: null, feedback_enabled: true, sort_order: 0 } },
   );
   def('vitrin_categories', ['owner', 'name', 'slug', 'sort_order', 'date_created']);
   def('vitrin_project_categories', ['project', 'category']);
@@ -235,6 +235,13 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
   def('vitrin_claims', ['account', 'token_hash', 'email', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'created_by', 'date_created'], {
     unique: ['token_hash'],
     defaults: { email: null, used_at: null, used_by: null, revoked_at: null },
+  });
+  def('vitrin_members', ['workspace', 'user', 'role', 'status', 'source', 'invited_by', 'joined_at', 'date_created', 'date_updated'], {
+    defaults: { role: 'viewer', status: 'active', source: 'invite', invited_by: null, joined_at: null },
+  });
+  def('vitrin_invites', ['workspace', 'email', 'role', 'source', 'token_hash', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'invited_by', 'date_created'], {
+    unique: ['token_hash'],
+    defaults: { role: 'viewer', source: 'invite', used_at: null, used_by: null, revoked_at: null, invited_by: null },
   });
   return fake;
 }

@@ -32,6 +32,8 @@ export const PRICING: PricingPlan[] = [
       { text: '50 feedback messages a month', limit: 'feedbackPerMonth', value: 50 },
       { text: 'Public page at /u/you with search and sorting' },
       { text: 'A small “Built with Atoolia” badge and footer on your page', limit: 'hideBranding', value: false },
+      { text: '1 workspace for your team or firm', limit: 'maxWorkspaces', value: 1 },
+      { text: 'Up to 5 people in a workspace', limit: 'maxMembers', value: 5 },
     ],
   },
   {
@@ -48,6 +50,8 @@ export const PRICING: PricingPlan[] = [
       { text: '2,000 feedback messages a month', limit: 'feedbackPerMonth', value: 2000 },
       { text: 'Accent themes for your page', limit: 'customAccent', value: true },
       { text: 'No Atoolia badge or footer: the page is all yours', limit: 'hideBranding', value: true },
+      { text: '5 workspaces, each on Pro limits', limit: 'maxWorkspaces', value: 5 },
+      { text: 'Up to 50 people in a workspace', limit: 'maxMembers', value: 50 },
     ],
   },
 ];

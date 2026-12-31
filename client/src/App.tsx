@@ -12,6 +12,9 @@ import Dashboard from '@/pages/Dashboard';
 import Preview from '@/pages/Preview';
 import FeedbackInbox from '@/pages/FeedbackInbox';
 import Home from '@/pages/Home';
+import Invite from '@/pages/Invite';
+import MembersPage from '@/pages/Members';
+import Workspaces from '@/pages/Workspaces';
 import ProjectEditor from '@/pages/ProjectEditor';
 import PublicPortfolio from '@/pages/PublicPortfolio';
 import PublicProject from '@/pages/PublicProject';
@@ -93,6 +96,17 @@ export default function App() {
         </Members>
       </Route>
       <Route path="/claim" component={Claim} />
+      <Route path="/invite" component={Invite} />
+      <Route path="/dashboard/workspaces">
+        <Members>
+          <Workspaces />
+        </Members>
+      </Route>
+      <Route path="/dashboard/members">
+        <Members>
+          <MembersPage />
+        </Members>
+      </Route>
       <Route path="/dashboard/curated">
         <Members>
           <Curated />

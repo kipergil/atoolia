@@ -104,6 +104,22 @@ describe('customer.subscription.* events', () => {
     expect(h.stripe.listCalls).toEqual([{ customer: 'cus_1', status: 'all', limit: 20 }]);
   });
 
+  it('a workspace follows the plan of the person who pays for it, both ways, and no one else’s', async () => {
+    const h = webhookHarness();
+    const payer = seedMember(h.fake, 'user_payer');
+    linkCustomer(h, payer.id, 'cus_ws');
+    await request(h.app).post('/api/workspaces').set('x-test-user', 'user_payer').send({ name: 'Acme', username: 'acme' }).expect(201);
+    await request(h.app).post('/api/workspaces').set('x-test-user', 'user_other').send({ name: 'Other', username: 'other-co' }).expect(201);
+    const ws = (name: string) => h.fake.table('vitrin_users').find((u) => u.kind === 'workspace' && u.name === name)!;
+    h.stripe.setSubscriptions('cus_ws', 'active');
+    await send(h, 'customer.subscription.updated', subscription('cus_ws', 'active'));
+    expect(ws('Acme').tier).toBe('pro');
+    expect(ws('Other').tier).toBe('free');
+    h.stripe.setSubscriptions('cus_ws', 'canceled');
+    await send(h, 'customer.subscription.deleted', subscription('cus_ws', 'canceled'));
+    expect(ws('Acme').tier).toBe('free');
+  });
+
   it('a stale subscription.updated(active) arriving after subscription.deleted does not re-grant pro', async () => {
     const h = webhookHarness();
     const user = seedMember(h.fake, 'user_a', 'pro');

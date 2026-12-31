@@ -4,6 +4,11 @@ import type { ProfileRow, ProjectRow, Storage, UserRow } from '../storage';
 import { notFound } from './errors';
 import { toCategory, toLink, toProfile, toProject } from './mappers';
 import { projectDetail } from './projects';
+import type { Identity } from './users';
+import { isWorkspace, roleOn, viewerPlace } from './workspaces';
+
+/** A project only a workspace's members may see. Absent (before the migration) means public. */
+export const membersOnly = (p: Pick<ProjectRow, 'visibility'>) => p.visibility === 'members';
 
 /**
  * What a visitor may see. A private page and a draft project answer "not
@@ -29,20 +34,29 @@ export function allowedEmbedIds(projects: Pick<ProjectRow, 'id' | 'embed_enabled
 async function loadVisiblePage(storage: Storage, username: string, viewer: UserRow | null) {
   const profile = await storage.getProfileByUsername(username.toLowerCase());
   if (!profile) throw notFound('No such page');
-  const isOwner = viewer?.id === profile.owner;
-  if (!profile.is_public && !isOwner) throw notFound('No such page');
   const owner = await storage.getUserById(profile.owner);
+  const isOwner = viewer?.id === profile.owner;
+  // On a workspace, any active member sees the members-only page and projects; nobody else does.
+  const isMember = Boolean(viewer && owner && isWorkspace(owner) && (await roleOn(storage, viewer, owner)));
+  if (!profile.is_public && !isOwner && !isMember) throw notFound('No such page');
   const limits = limitsFor(owner?.tier);
-  return { profile, isOwner, limits };
+  return { profile, owner, isOwner, isMember, limits };
 }
 
-export async function getPublicPortfolio(storage: Storage, username: string, viewer: UserRow | null): Promise<PublicPortfolio> {
-  const { profile, limits } = await loadVisiblePage(storage, username, viewer);
-  const [rows, categories, links] = await Promise.all([
+export async function getPublicPortfolio(
+  storage: Storage,
+  username: string,
+  viewer: UserRow | null,
+  identity: () => Promise<Identity | null> = async () => null,
+): Promise<PublicPortfolio> {
+  const { profile, owner, isMember, limits } = await loadVisiblePage(storage, username, viewer);
+  const [all, categories, links] = await Promise.all([
     storage.listProjects(profile.owner, { publishedOnly: true }),
     storage.listCategories(profile.owner),
     storage.listLinks(profile.owner, null),
   ]);
+  // Filtered here, not in the query: a filter naming a field the schema lacks would fail the whole read.
+  const rows = isMember ? all : all.filter((r) => !membersOnly(r));
   const joins = await storage.listProjectCategories(rows.map((r) => r.id));
   const embeds = allowedEmbedIds(rows, limits);
   const projects = rows.map((r) => {
@@ -57,13 +71,15 @@ export async function getPublicPortfolio(storage: Storage, username: string, vie
     categories: categories.filter((c) => used.has(c.id)).map(toCategory),
     projects,
     showBranding: !limits.hideBranding,
+    ...(owner && isWorkspace(owner) ? { workspace: await viewerPlace(storage, owner, viewer, viewer ? await identity() : null) } : {}),
   };
 }
 
 export async function getPublicProject(storage: Storage, username: string, slug: string, viewer: UserRow | null): Promise<PublicProject> {
-  const { profile, isOwner, limits } = await loadVisiblePage(storage, username, viewer);
+  const { profile, isOwner, isMember, limits } = await loadVisiblePage(storage, username, viewer);
   const row = await storage.getProjectBySlug(profile.owner, slug);
   if (!row || (row.status !== 'published' && !isOwner)) throw notFound('No such project');
+  if (membersOnly(row) && !isMember) throw notFound('No such project');
   const [detail, categories, published] = await Promise.all([
     projectDetail(storage, row),
     storage.listCategories(profile.owner),

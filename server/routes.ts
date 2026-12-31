@@ -26,7 +26,16 @@ import {
   claimLinkSchema,
   claimTokenSchema,
   curatedCreateSchema,
+  inviteCreateSchema,
+  inviteImportSchema,
+  inviteTokenSchema,
+  memberUpdateSchema,
+  workspaceCreateSchema,
+  workspaceSettingsSchema,
 } from '../shared/schemas';
+import type { WorkspaceRole } from '../shared/enums';
+import { parseInviteList, type WorkspaceAction } from '../shared/workspaces';
+import * as workspaces from './services/workspaces';
 import { checkClaim, createCuratedPage, issueClaimLink, listCuratedPages, redeemClaim, revokeClaimLinks } from './services/claims';
 import type { AppStatus, Me } from '../shared/types';
 import type { createAuthHelpers } from './lib/auth';
@@ -121,19 +130,40 @@ export function apiRouter(deps: RouteDeps): Router {
     return typeof value === 'string' && value ? value : null;
   };
   /**
-   * For routes behind isAuthenticated: the account the request works on. Normally
-   * the member themselves; for an admin with x-act-as, a curated page that nobody
-   * has claimed yet. Any other x-act-as is refused, never ignored.
+   * For routes behind isAuthenticated: who is asking, the account the request
+   * works on, and their role on it. Normally the member themselves (as owner).
+   * With x-act-as: a workspace they belong to, at their membership role, or for
+   * an admin a curated page nobody has claimed yet. Any other x-act-as is
+   * refused, never ignored. `action` is what the route is about to do: the role
+   * must allow it (shared/workspaces.ts).
    */
-  const member = async (req: Request): Promise<UserRow> => {
-    const user = await self(req);
+  const access = async (req: Request, action: WorkspaceAction = 'dashboard'): Promise<{ person: UserRow; account: UserRow; role: WorkspaceRole }> => {
+    const person = await self(req);
     const target = actingFor(req);
-    if (!target || target === user.id) return user;
-    if (!user.is_admin) throw forbidden('Only admins can manage another page');
+    if (!target || target === person.id) return { person, account: person, role: 'owner' };
     const account = await storage.getUserById(target);
+    if (account && workspaces.isWorkspace(account)) {
+      const role = await workspaces.roleOn(storage, person, account);
+      workspaces.requireCan(role, action);
+      return { person, account, role: role! };
+    }
+    if (!person.is_admin) throw forbidden('Only admins can manage another page');
     if (!account?.curated) throw forbidden('Only curated pages that have not been claimed can be managed');
-    return account;
+    return { person, account, role: 'owner' };
   };
+  const member = async (req: Request, action: WorkspaceAction = 'dashboard'): Promise<UserRow> => (await access(req, action)).account;
+  /** Editing one project: editors and up edit any; a contributor only the ones they added. */
+  const projectEditor = async (req: Request, projectId: string | null | undefined): Promise<UserRow> => {
+    const a = await access(req, 'dashboard');
+    if (a.role !== 'contributor') {
+      workspaces.requireCan(a.role, 'project.edit');
+      return a.account;
+    }
+    const row = projectId ? await storage.getProject(projectId) : null;
+    workspaces.requireCan(a.role, 'project.edit', { createdByMe: Boolean(row && row.owner === a.account.id && row.created_by === a.person.id) });
+    return a.account;
+  };
+  const screenshotEditor = async (req: Request) => projectEditor(req, (await storage.getScreenshot(idParam(req)))?.project);
   /** Billing always belongs to the person signed in, and never while managing someone else's page. */
   const billingMember = async (req: Request): Promise<UserRow> => {
     const user = await self(req);
@@ -186,16 +216,22 @@ export function apiRouter(deps: RouteDeps): Router {
       res.json(page);
     }),
   );
+  // A signed-in viewer may be a workspace member who sees members-only projects: never cache that answer.
+  const viewerCache = (res: Response, viewer: UserRow | null) => viewer && res.setHeader('Cache-Control', 'private, no-store');
   router.get(
     '/public/u/:username',
     h(async (req, res) => {
-      res.json(await getPublicPortfolio(storage, req.params.username, await auth.getCurrentUser(req)));
+      const viewer = await auth.getCurrentUser(req);
+      viewerCache(res, viewer);
+      res.json(await getPublicPortfolio(storage, req.params.username, viewer, () => auth.currentIdentity(req)));
     }),
   );
   router.get(
     '/public/u/:username/:slug',
     h(async (req, res) => {
-      res.json(await getPublicProject(storage, req.params.username, req.params.slug, await auth.getCurrentUser(req)));
+      const viewer = await auth.getCurrentUser(req);
+      viewerCache(res, viewer);
+      res.json(await getPublicProject(storage, req.params.username, req.params.slug, viewer));
     }),
   );
   router.post(
@@ -244,6 +280,15 @@ export function apiRouter(deps: RouteDeps): Router {
     }),
   );
 
+  router.post(
+    '/invites/check',
+    claimLimit,
+    h(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await workspaces.checkInvite(storage, parse(inviteTokenSchema, req.body).token));
+    }),
+  );
+
   // ---- everything below needs a session ----------------------------------------------
   router.use(authLimit, auth.isAuthenticated);
 
@@ -289,7 +334,7 @@ export function apiRouter(deps: RouteDeps): Router {
   router.get(
     '/me',
     h(async (req, res) => {
-      const [person, user] = await Promise.all([self(req), member(req)]);
+      const { person, account: user, role } = await access(req);
       const [profile, usage] = await Promise.all([ensureProfile(storage, user), usageFor(storage, user)]);
       const body: Me = {
         id: user.id,
@@ -302,6 +347,8 @@ export function apiRouter(deps: RouteDeps): Router {
         usage,
         profile: toProfile(profile),
         billingEnabled: billingEnabled(billing),
+        personId: person.id,
+        workspace: workspaces.isWorkspace(user) ? { id: user.id, name: profile.display_name, username: profile.username, role } : null,
       };
       res.json(body);
     }),
@@ -309,7 +356,96 @@ export function apiRouter(deps: RouteDeps): Router {
   router.patch(
     '/me/profile',
     writeLimit,
-    h(async (req, res) => res.json(await projects.updateProfile(storage, await member(req), parse(profileUpdateSchema, req.body)))),
+    h(async (req, res) => res.json(await projects.updateProfile(storage, await member(req, 'page.manage'), parse(profileUpdateSchema, req.body)))),
+  );
+
+  // ---- workspaces: always the signed-in person, never an account they manage ---------
+  const identityOf = async (req: Request) => {
+    const identity = await auth.currentIdentity(req);
+    if (!identity) throw new AppError(401, 'unauthenticated', 'Sign in to continue');
+    return identity;
+  };
+  const wsId = (req: Request) => idParam(req, 'workspace');
+  router.get('/workspaces', h(async (req, res) => res.json(await workspaces.listMyWorkspaces(storage, await self(req), await auth.currentIdentity(req)))));
+  router.post(
+    '/workspaces',
+    writeLimit,
+    h(async (req, res) => res.status(201).json(await workspaces.createWorkspace(storage, await self(req), parse(workspaceCreateSchema, req.body)))),
+  );
+  router.get('/workspaces/:workspace/admin', h(async (req, res) => res.json(await workspaces.workspaceAdmin(storage, await self(req), wsId(req)))));
+  router.patch(
+    '/workspaces/:workspace/settings',
+    writeLimit,
+    h(async (req, res) => res.json(await workspaces.updateWorkspaceSettings(storage, await self(req), wsId(req), parse(workspaceSettingsSchema, req.body)))),
+  );
+  router.post(
+    '/workspaces/:workspace/invites',
+    writeLimit,
+    h(async (req, res) => {
+      const { email, role, days } = parse(inviteCreateSchema, req.body);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json(await workspaces.inviteMembers(storage, await self(req), wsId(req), [{ email, role }], { source: 'invite', days, appUrl: billing.appUrl }));
+    }),
+  );
+  router.post(
+    '/workspaces/:workspace/invites/import',
+    writeLimit,
+    h(async (req, res) => {
+      const input = parse(inviteImportSchema, req.body);
+      const { rows, rejected } = parseInviteList(input.text, input.role);
+      if (rows.length > 200) throw new AppError(400, 'too_many', 'Import up to 200 people at a time');
+      const result = await workspaces.inviteMembers(storage, await self(req), wsId(req), rows, { source: 'import', days: 14, appUrl: billing.appUrl });
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json({ ...result, skipped: [...rejected.map((line) => ({ line, reason: 'Not an email, or an unknown role' })), ...result.skipped] });
+    }),
+  );
+  router.delete(
+    '/workspaces/:workspace/invites/:id',
+    writeLimit,
+    h(async (req, res) => {
+      await workspaces.revokeInvite(storage, await self(req), wsId(req), idParam(req));
+      res.status(204).end();
+    }),
+  );
+  router.patch(
+    '/workspaces/:workspace/members/:id',
+    writeLimit,
+    h(async (req, res) => res.json(await workspaces.updateMember(storage, await self(req), wsId(req), idParam(req), parse(memberUpdateSchema, req.body)))),
+  );
+  router.delete(
+    '/workspaces/:workspace/members/:id',
+    writeLimit,
+    h(async (req, res) => {
+      await workspaces.updateMember(storage, await self(req), wsId(req), idParam(req), { status: 'removed' });
+      res.status(204).end();
+    }),
+  );
+  router.post(
+    '/workspaces/:workspace/leave',
+    writeLimit,
+    h(async (req, res) => {
+      await workspaces.leaveWorkspace(storage, await self(req), wsId(req));
+      res.status(204).end();
+    }),
+  );
+  router.post(
+    '/workspaces/:workspace/join',
+    claimLimit,
+    h(async (req, res) => res.json(await workspaces.joinByDomain(storage, await self(req), await identityOf(req), wsId(req)))),
+  );
+  router.post(
+    '/invites/accept',
+    claimLimit,
+    h(async (req, res) => {
+      const { token } = parse(inviteTokenSchema, req.body);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await workspaces.acceptInviteToken(storage, await self(req), await identityOf(req), token));
+    }),
+  );
+  router.post(
+    '/invites/:id/accept',
+    claimLimit,
+    h(async (req, res) => res.json(await workspaces.acceptInviteById(storage, await self(req), await identityOf(req), idParam(req)))),
   );
 
   /** Captures this member's queued screenshots after the response has gone. */
@@ -322,8 +458,8 @@ export function apiRouter(deps: RouteDeps): Router {
     '/projects',
     writeLimit,
     h(async (req, res) => {
-      const user = await member(req);
-      const created = await projects.createProject(storage, user, parse(projectCreateSchema, req.body));
+      const { person, account: user } = await access(req, 'project.create');
+      const created = await projects.createProject(storage, user, parse(projectCreateSchema, req.body), { createdBy: person.id });
       if (created.screenshotStatus === 'pending') kickScreenshots(user);
       res.status(201).json(created);
     }),
@@ -331,14 +467,14 @@ export function apiRouter(deps: RouteDeps): Router {
   router.put(
     '/projects/order',
     writeLimit,
-    h(async (req, res) => res.json(await projects.reorderProjects(storage, await member(req), parse(projectOrderSchema, req.body).ids))),
+    h(async (req, res) => res.json(await projects.reorderProjects(storage, await member(req, 'catalog.manage'), parse(projectOrderSchema, req.body).ids))),
   );
   router.post(
     '/projects/import',
     fetchLimit,
     h(async (req, res) => {
-      const user = await member(req);
-      const result = await importLinks(storage, user, parse(importLinksSchema, req.body).text, deps.fetchMeta);
+      const { person, account: user } = await access(req, 'project.create');
+      const result = await importLinks(storage, user, parse(importLinksSchema, req.body).text, deps.fetchMeta, person.id);
       if (result.created.length) kickScreenshots(user);
       res.status(201).json(result);
     }),
@@ -348,7 +484,7 @@ export function apiRouter(deps: RouteDeps): Router {
     fetchLimit,
     h(async (req, res) => {
       if (!deps.screenshots) throw new AppError(503, 'not_configured', 'Automatic screenshots are not set up on this server.');
-      const user = await member(req);
+      const user = await projectEditor(req, idParam(req));
       const row = await queueScreenshot(storage, user, idParam(req));
       deps.background(captureScreenshot(storage, deps.screenshots, row));
       res.status(202).json(await projects.projectDetail(storage, row));
@@ -374,7 +510,7 @@ export function apiRouter(deps: RouteDeps): Router {
     '/projects/:id',
     writeLimit,
     h(async (req, res) => {
-      const user = await member(req);
+      const user = await projectEditor(req, idParam(req));
       const input = parse(projectUpdateSchema, req.body);
       const updated = await projects.updateProject(storage, user, idParam(req), input);
       // Only a link change queues a capture; other edits of a still-queued project do not start a second one.
@@ -386,7 +522,7 @@ export function apiRouter(deps: RouteDeps): Router {
     '/projects/:id',
     writeLimit,
     h(async (req, res) => {
-      await projects.deleteProject(storage, await member(req), idParam(req));
+      await projects.deleteProject(storage, await projectEditor(req, idParam(req)), idParam(req));
       res.status(204).end();
     }),
   );
@@ -395,18 +531,18 @@ export function apiRouter(deps: RouteDeps): Router {
     '/projects/:id/screenshots',
     uploadLimit,
     upload.single('file'),
-    h(async (req, res) => res.status(201).json(await projects.addScreenshot(storage, await member(req), idParam(req), req.file))),
+    h(async (req, res) => res.status(201).json(await projects.addScreenshot(storage, await projectEditor(req, idParam(req)), idParam(req), req.file))),
   );
   router.patch(
     '/screenshots/:id',
     writeLimit,
-    h(async (req, res) => res.json(await projects.updateScreenshot(storage, await member(req), idParam(req), parse(screenshotUpdateSchema, req.body)))),
+    h(async (req, res) => res.json(await projects.updateScreenshot(storage, await screenshotEditor(req), idParam(req), parse(screenshotUpdateSchema, req.body)))),
   );
   router.delete(
     '/screenshots/:id',
     writeLimit,
     h(async (req, res) => {
-      await projects.deleteScreenshot(storage, await member(req), idParam(req));
+      await projects.deleteScreenshot(storage, await screenshotEditor(req), idParam(req));
       res.status(204).end();
     }),
   );
@@ -414,25 +550,25 @@ export function apiRouter(deps: RouteDeps): Router {
     '/uploads',
     uploadLimit,
     upload.single('file'),
-    h(async (req, res) => res.status(201).json({ fileId: await projects.uploadImage(storage, await member(req), req.file) })),
+    h(async (req, res) => res.status(201).json({ fileId: await projects.uploadImage(storage, await member(req, 'project.create'), req.file) })),
   );
 
   router.get('/categories', h(async (req, res) => res.json(await projects.listCategories(storage, await member(req)))));
   router.post(
     '/categories',
     writeLimit,
-    h(async (req, res) => res.status(201).json(await projects.createCategory(storage, await member(req), parse(categoryInputSchema, req.body)))),
+    h(async (req, res) => res.status(201).json(await projects.createCategory(storage, await member(req, 'catalog.manage'), parse(categoryInputSchema, req.body)))),
   );
   router.patch(
     '/categories/:id',
     writeLimit,
-    h(async (req, res) => res.json(await projects.renameCategory(storage, await member(req), idParam(req), parse(categoryInputSchema, req.body)))),
+    h(async (req, res) => res.json(await projects.renameCategory(storage, await member(req, 'catalog.manage'), idParam(req), parse(categoryInputSchema, req.body)))),
   );
   router.delete(
     '/categories/:id',
     writeLimit,
     h(async (req, res) => {
-      await projects.deleteCategory(storage, await member(req), idParam(req));
+      await projects.deleteCategory(storage, await member(req, 'catalog.manage'), idParam(req));
       res.status(204).end();
     }),
   );
@@ -441,30 +577,30 @@ export function apiRouter(deps: RouteDeps): Router {
   router.post(
     '/links',
     writeLimit,
-    h(async (req, res) => res.status(201).json(await projects.createLink(storage, await member(req), parse(linkInputSchema, req.body)))),
+    h(async (req, res) => res.status(201).json(await projects.createLink(storage, await member(req, 'catalog.manage'), parse(linkInputSchema, req.body)))),
   );
   router.delete(
     '/links/:id',
     writeLimit,
     h(async (req, res) => {
-      await projects.deleteLink(storage, await member(req), idParam(req));
+      await projects.deleteLink(storage, await member(req, 'catalog.manage'), idParam(req));
       res.status(204).end();
     }),
   );
 
-  router.get('/feedback', h(async (req, res) => res.json(await feedback.listFeedback(storage, await member(req)))));
+  router.get('/feedback', h(async (req, res) => res.json(await feedback.listFeedback(storage, await member(req, 'catalog.manage')))));
   router.patch(
     '/feedback/:id',
     writeLimit,
     h(async (req, res) =>
-      res.json(await feedback.setFeedbackStatus(storage, await member(req), idParam(req), parse(feedbackUpdateSchema, req.body).status)),
+      res.json(await feedback.setFeedbackStatus(storage, await member(req, 'catalog.manage'), idParam(req), parse(feedbackUpdateSchema, req.body).status)),
     ),
   );
   router.delete(
     '/feedback/:id',
     writeLimit,
     h(async (req, res) => {
-      await feedback.deleteFeedback(storage, await member(req), idParam(req));
+      await feedback.deleteFeedback(storage, await member(req, 'catalog.manage'), idParam(req));
       res.status(204).end();
     }),
   );

@@ -1,8 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Category, ClaimCheck, CuratedPage, DirectoryMaker, DirectoryPage, DirectoryProject, EmbedCheck, ImportResult, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
+  Category, ClaimCheck, InviteCheck, InviteResult, WorkspaceAdmin, Workspaces, CuratedPage, DirectoryMaker, DirectoryPage, DirectoryProject, EmbedCheck, ImportResult, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
 } from '@shared/types';
-import type { FeedbackStatus } from '@shared/enums';
+import type { FeedbackStatus, WorkspaceRole } from '@shared/enums';
 import { api } from './queryClient';
 import { useSession } from '@/lib/auth';
 import { track } from '@/lib/analytics';
@@ -44,7 +44,7 @@ export const useProject = (id: string) =>
   });
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories') });
 export const useProfileLinks = () => useQuery({ queryKey: keys.links, queryFn: () => api<SocialLink[]>('/links') });
-export const useFeedback = () => useQuery({ queryKey: keys.feedback, queryFn: () => api<Feedback[]>('/feedback') });
+export const useFeedback = (enabled = true) => useQuery({ queryKey: keys.feedback, queryFn: () => api<Feedback[]>('/feedback'), enabled });
 export const usePortfolio = (username: string) =>
   useQuery({ queryKey: keys.portfolio(username), queryFn: () => api<PublicPortfolio>(`/public/u/${encodeURIComponent(username)}`), retry: false });
 export const usePublicProject = (username: string, slug: string) =>
@@ -246,3 +246,57 @@ export const useBillingRedirect = (kind: 'checkout' | 'portal') =>
     },
     onSuccess: ({ url }) => window.location.assign(url),
   });
+
+// ---- workspaces: these always speak for the signed-in person, whatever page they manage ----
+const wsKey = ['workspaces'] as const;
+export function useWorkspaces() {
+  const { isSignedIn } = useSession();
+  return useQuery({ queryKey: wsKey, queryFn: () => api<Workspaces>('/workspaces'), enabled: isSignedIn === true });
+}
+export function useCreateWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; username: string; isPublic: boolean }) =>
+      api<{ id: string; name: string; username: string; role: WorkspaceRole }>('/workspaces', { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: wsKey }),
+  });
+}
+export function useWorkspaceAdmin(id: string | null) {
+  return useQuery({ queryKey: [...wsKey, id, 'admin'], queryFn: () => api<WorkspaceAdmin>(`/workspaces/${id}/admin`), enabled: Boolean(id) });
+}
+function useWsMutation<B, R>(id: string, run: (body: B) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: run, onSuccess: () => qc.invalidateQueries({ queryKey: wsKey }) });
+}
+export const useInvite = (id: string) =>
+  useWsMutation(id, (body: { email: string; role: WorkspaceRole; days?: number }) => api<InviteResult>(`/workspaces/${id}/invites`, { method: 'POST', body }));
+export const useImportInvites = (id: string) =>
+  useWsMutation(id, (body: { text: string; role: WorkspaceRole }) => api<InviteResult>(`/workspaces/${id}/invites/import`, { method: 'POST', body }));
+export const useRevokeInvite = (id: string) => useWsMutation(id, (inviteId: string) => api<void>(`/workspaces/${id}/invites/${inviteId}`, { method: 'DELETE' }));
+export const useUpdateMember = (id: string) =>
+  useWsMutation(id, ({ memberId, ...body }: { memberId: string; role?: WorkspaceRole; status?: 'active' | 'suspended' }) =>
+    api<WorkspaceAdmin | null>(`/workspaces/${id}/members/${memberId}`, { method: 'PATCH', body }),
+  );
+export const useRemoveMember = (id: string) => useWsMutation(id, (memberId: string) => api<void>(`/workspaces/${id}/members/${memberId}`, { method: 'DELETE' }));
+export const useWorkspaceSettings = (id: string) =>
+  useWsMutation(id, (body: { joinDomains?: string; joinRole?: WorkspaceRole }) => api<WorkspaceAdmin>(`/workspaces/${id}/settings`, { method: 'PATCH', body }));
+export function useLeaveWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api<void>(`/workspaces/${id}/leave`, { method: 'POST' }), onSuccess: () => qc.invalidateQueries({ queryKey: wsKey }) });
+}
+type Joined = { id: string; name: string; username: string; role: WorkspaceRole };
+export function useJoinWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api<Joined>(`/workspaces/${id}/join`, { method: 'POST' }), onSuccess: () => qc.invalidateQueries() });
+}
+export function useAcceptInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (arg: { token: string } | { id: string }) =>
+      'token' in arg ? api<Joined>('/invites/accept', { method: 'POST', body: arg }) : api<Joined>(`/invites/${arg.id}/accept`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: wsKey }),
+  });
+}
+export function useInviteCheck(token: string | null) {
+  return useQuery({ queryKey: ['invite', token], queryFn: () => api<InviteCheck>('/invites/check', { method: 'POST', body: { token } }), enabled: Boolean(token), retry: false });
+}

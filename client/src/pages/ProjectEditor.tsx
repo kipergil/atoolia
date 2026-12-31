@@ -2,7 +2,7 @@ import { ArrowLeft, Camera, CircleAlert, CircleCheck, ImagePlus, Loader2, Trash2
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useLocation } from 'wouter';
-import { ProjectKind, ProjectStatus, ScreenshotStatus } from '@shared/enums';
+import { ProjectKind, ProjectStatus, ProjectVisibility, ScreenshotStatus } from '@shared/enums';
 import type { ProjectDetail } from '@shared/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -70,11 +70,11 @@ function AutoScreenshot({ project, usedAsCover, linkChanged }: { project: Projec
 
 type Draft = Pick<
   ProjectDetail,
-  'title' | 'summary' | 'description' | 'kind' | 'status' | 'projectUrl' | 'repoUrl' | 'embedUrl' | 'embedEnabled' | 'embedHeight' | 'coverImage' | 'featured' | 'listed' | 'feedbackEnabled' | 'sortOrder' | 'categoryIds'
+  'title' | 'summary' | 'description' | 'kind' | 'status' | 'projectUrl' | 'repoUrl' | 'embedUrl' | 'embedEnabled' | 'embedHeight' | 'coverImage' | 'featured' | 'listed' | 'feedbackEnabled' | 'sortOrder' | 'categoryIds' | 'visibility'
 >;
 
 const EDITABLE: (keyof Draft)[] = [
-  'title', 'summary', 'description', 'kind', 'status', 'projectUrl', 'repoUrl', 'embedUrl', 'embedEnabled', 'embedHeight', 'coverImage', 'featured', 'listed', 'feedbackEnabled', 'sortOrder', 'categoryIds',
+  'title', 'summary', 'description', 'kind', 'status', 'projectUrl', 'repoUrl', 'embedUrl', 'embedEnabled', 'embedHeight', 'coverImage', 'featured', 'listed', 'feedbackEnabled', 'sortOrder', 'categoryIds', 'visibility',
 ];
 
 const pick = (p: ProjectDetail): Draft => Object.fromEntries(EDITABLE.map((k) => [k, p[k]])) as Draft;
@@ -250,6 +250,25 @@ export default function ProjectEditor({ id }: { id: string }) {
         >
           <Switch id="pe-listed" checked={draft.listed} onCheckedChange={(on) => set('listed', on)} />
         </ToggleRow>
+        {me.data?.workspace && (
+          <Field
+            label="Who can see it"
+            htmlFor="pe-visibility"
+            hint={
+              draft.visibility === 'members'
+                ? 'Only members of this workspace, signed in. Never shown to visitors, in the directory or to search engines.'
+                : 'Anyone who can open the workspace page.'
+            }
+          >
+            <NativeSelect id="pe-visibility" value={draft.visibility} onChange={(e) => set('visibility', e.target.value as ProjectVisibility)}>
+              {ProjectVisibility.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
       </div>
 
       <DisclosureSection title="Cover and screenshots" hint={`${project.data.screenshots.length} screenshots${draft.coverImage ? ', cover set' : ''}`}>

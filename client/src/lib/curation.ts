@@ -1,6 +1,7 @@
 /**
- * Two small pieces of tab-local state for curated pages:
- * - which curated page an admin is managing (sent as x-act-as on every API call);
+ * Two small pieces of tab-local state:
+ * - which account the dashboard works on, when not the person's own: a curated
+ *   page an admin manages, or a workspace they belong to (sent as x-act-as);
  * - a claim token picked up from a #claim= link, kept for the sign-in round trip.
  * sessionStorage: it ends with the tab and never leaves the browser.
  */
@@ -9,6 +10,8 @@ export interface ManagedPage {
   accountId: string;
   username: string;
   displayName: string;
+  /** Set when the page is a workspace the person belongs to, rather than a curated page. */
+  workspace?: boolean;
 }
 
 const MANAGE_KEY = 'atoolia-manage';
@@ -55,4 +58,18 @@ export function takeClaimFromUrl(username: string): PendingClaim | null {
   }
   const kept = pendingClaim();
   return kept && kept.username === username ? kept : null;
+}
+
+/** A workspace invitation token from an /invite#token= link, kept across the sign-up round trip. */
+const INVITE_KEY = 'atoolia-invite';
+export const pendingInvite = () => read<string>(INVITE_KEY);
+export const setPendingInvite = (token: string | null) => write(INVITE_KEY, token);
+export function takeInviteFromUrl(): string | null {
+  const match = window.location.hash.match(/(?:^#|&)token=([\w-]{20,200})/);
+  if (match) {
+    setPendingInvite(match[1]);
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    return match[1];
+  }
+  return pendingInvite();
 }

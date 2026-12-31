@@ -49,7 +49,7 @@ async function orEmptyBeforeMigration<T>(storage: Storage, run: () => Promise<Di
     return await run();
   } catch (error) {
     const pending = await storage.pendingFields().catch(() => []);
-    if (pending.some((f) => f.endsWith('.listed') || f.endsWith('.home_pick'))) return EMPTY;
+    if (pending.some((f) => f.endsWith('.listed') || f.endsWith('.home_pick') || f.endsWith('.visibility'))) return EMPTY;
     throw error;
   }
 }
