@@ -171,16 +171,31 @@ describe('public visibility', () => {
     expect((await as(h, 'user_owner').get('/api/public/u/user-owner')).status).toBe(200);
   });
 
-  it('Free pages carry Atoolia branding; Pro pages do not', async () => {
+  it('every page carries the Atoolia badge until a Pro member switches it off; Free cannot', async () => {
     const h = createHarness();
     const free = seedMember(h.fake, 'user_free');
     const pro = seedMember(h.fake, 'user_pro', 'pro');
     seedProject(h, free.id, { slug: 'a', title: 'A' });
     seedProject(h, pro.id, { slug: 'b', title: 'B' });
-    expect((await request(h.app).get('/api/public/u/user-free')).body.showBranding).toBe(true);
-    expect((await request(h.app).get('/api/public/u/user-free/a')).body.showBranding).toBe(true);
-    expect((await request(h.app).get('/api/public/u/user-pro')).body.showBranding).toBe(false);
-    expect((await request(h.app).get('/api/public/u/user-pro/b')).body.showBranding).toBe(false);
+    const branding = async (path: string) => (await request(h.app).get(path)).body.showBranding;
+    expect(await branding('/api/public/u/user-free')).toBe(true);
+    expect(await branding('/api/public/u/user-free/a')).toBe(true);
+    // Pro shows it too, until they choose otherwise.
+    expect(await branding('/api/public/u/user-pro')).toBe(true);
+
+    const freeHide = await as(h, 'user_free').patch('/api/me/profile', { hideBranding: true });
+    expect(freeHide.status).toBe(403);
+    expect(await branding('/api/public/u/user-free')).toBe(true);
+
+    expect((await as(h, 'user_pro').patch('/api/me/profile', { hideBranding: true })).status).toBe(200);
+    expect(await branding('/api/public/u/user-pro')).toBe(false);
+    expect(await branding('/api/public/u/user-pro/b')).toBe(false);
+    // The choice is not part of the public profile.
+    expect((await request(h.app).get('/api/public/u/user-pro')).body.profile).not.toHaveProperty('hideBranding');
+
+    // Back on Free, the badge returns even though the choice is still stored.
+    h.fake.table('vitrin_users').find((u) => u.id === pro.id)!.tier = 'free';
+    expect(await branding('/api/public/u/user-pro')).toBe(true);
   });
 
   it('never leaks feedback, emails or the owner id to the public page', async () => {

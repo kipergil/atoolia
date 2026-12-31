@@ -84,6 +84,8 @@ export interface ProfileRow {
   is_public: boolean;
   /** Opt-in to the directory and search engines. Absent until the migration lands. */
   listed?: boolean | null;
+  /** Pro: hide the Atoolia badge and footer. Absent until the migration lands. */
+  hide_branding?: boolean | null;
   date_created?: string | null;
 }
 export interface ProjectRow {
@@ -178,7 +180,7 @@ const F = {
   members: ['id', 'workspace', 'user', 'role', 'status', 'source', 'invited_by', 'joined_at', 'date_created'],
   invites: ['id', 'workspace', 'email', 'role', 'source', 'token_hash', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'invited_by', 'date_created'],
   claims: ['id', 'account', 'token_hash', 'email', 'expires_at', 'used_at', 'used_by', 'revoked_at', 'created_by', 'date_created'],
-  profiles: ['id', 'owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'],
+  profiles: ['id', 'owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'hide_branding', 'date_created'],
   projects: [
     'id', 'owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url',
     'embed_url', 'embed_enabled', 'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at',
