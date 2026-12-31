@@ -62,6 +62,11 @@ export function assertCanUseAccent(user: UserRow, accent: string | undefined): v
   }
 }
 
+/** Free pages always carry the badge; only a plan that allows it may switch it off. Switching it back on is always allowed. */
+export function assertCanHideBranding(user: UserRow, hide: boolean | undefined): void {
+  if (hide === true && !limitsFor(user.tier).hideBranding) throw quotaExceeded('Hiding the Atoolia badge is part of Pro.');
+}
+
 export async function usageFor(storage: Storage, user: UserRow, now = new Date()): Promise<Usage> {
   const [projects, categories, embeds, feedbackThisMonth] = await Promise.all([
     storage.countProjects(user.id),

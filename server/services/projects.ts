@@ -270,12 +270,14 @@ const PROFILE_COLUMNS = {
   layout: 'layout',
   isPublic: 'is_public',
   listed: 'listed',
+  hideBranding: 'hide_branding',
 } as const;
 
 export async function updateProfile(storage: Storage, user: UserRow, input: ProfileUpdate): Promise<Profile> {
   const existing = await storage.getProfileByOwner(user.id);
   if (!existing) throw notFound('Profile not found');
   quota.assertCanUseAccent(user, input.accent);
+  quota.assertCanHideBranding(user, input.hideBranding);
   if (input.avatar && input.avatar !== existing.avatar) await assertOwnsFile(storage, user, input.avatar);
   if (input.username && input.username !== existing.username) {
     if (await storage.getProfileByUsername(input.username)) throw conflict('That username is taken.');

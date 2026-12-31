@@ -13,7 +13,7 @@ export interface TierLimits {
   feedbackPerMonth: number;
   uploadsPerDay: number;
   customAccent: boolean;
-  /** No “Built with Atoolia” badge or Atoolia footer on the member's public pages. */
+  /** May switch off the “Built with Atoolia” badge and footer (`hide_branding`). They show until the member does. */
   hideBranding: boolean;
   /** Workspaces a person may create. A workspace runs on its creator's plan. */
   maxWorkspaces: number;

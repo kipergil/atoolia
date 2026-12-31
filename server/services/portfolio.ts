@@ -15,8 +15,11 @@ export const membersOnly = (p: Pick<ProjectRow, 'visibility'>) => p.visibility =
  * found" to everyone but their owner.
  */
 
-function publicProfile(row: ProfileRow, limits: TierLimits): Omit<Profile, 'isPublic' | 'listed'> {
-  const { isPublic: _isPublic, listed: _listed, ...profile } = toProfile(row);
+/** The badge shows unless the plan allows hiding it AND the member chose to. A Pro member who drops to Free gets it back. */
+const showBranding = (row: ProfileRow, limits: TierLimits) => !(limits.hideBranding && row.hide_branding === true);
+
+function publicProfile(row: ProfileRow, limits: TierLimits): Omit<Profile, 'isPublic' | 'listed' | 'hideBranding'> {
+  const { isPublic: _isPublic, listed: _listed, hideBranding: _hideBranding, ...profile } = toProfile(row);
   return { ...profile, accent: limits.customAccent ? profile.accent : 'ink' };
 }
 
@@ -70,7 +73,7 @@ export async function getPublicPortfolio(
     links: links.map(toLink),
     categories: categories.filter((c) => used.has(c.id)).map(toCategory),
     projects,
-    showBranding: !limits.hideBranding,
+    showBranding: showBranding(profile, limits),
     ...(owner && isWorkspace(owner) ? { workspace: await viewerPlace(storage, owner, viewer, viewer ? await identity() : null) } : {}),
   };
 }
@@ -90,6 +93,6 @@ export async function getPublicProject(storage: Storage, username: string, slug:
     profile: publicProfile(profile, limits),
     project: { ...detail, embedEnabled: embedOk, embedUrl: embedOk ? detail.embedUrl : null },
     categories: categories.filter((c) => detail.categoryIds.includes(c.id)).map(toCategory),
-    showBranding: !limits.hideBranding,
+    showBranding: showBranding(profile, limits),
   };
 }
