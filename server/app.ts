@@ -11,7 +11,7 @@ import { microlinkProvider, type ScreenshotProvider } from './lib/screenshot';
 import { createStripe } from './lib/stripe';
 import type { MetaFetcher } from './services/import';
 import { apiRouter } from './routes';
-import { getPublicPortfolio, getPublicProject } from './services/portfolio';
+import { pageMetaSource } from './services/portfolio';
 import { Storage } from './storage';
 import { clerkWebhook } from './webhooks/clerk';
 import { stripeWebhook } from './webhooks/stripe';
@@ -166,6 +166,8 @@ export function buildApp(deps: AppDeps): Express {
           } catch {
             res.status(404);
           }
+          // The same HTML for every visitor (meta tags only, no per-person data), so Vercel's edge may keep it briefly.
+          res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
           res.type('html').send(meta ? injectMeta(html, meta) : html);
         } catch (error) {
           next(error);
@@ -176,28 +178,27 @@ export function buildApp(deps: AppDeps): Express {
     app.get(
       '/u/:username',
       share(async ({ username }) => {
-        const page = await getPublicPortfolio(storage, username, null);
-        const listed = (await storage.getProfileByUsername(page.profile.username))?.listed === true;
+        const { profile } = await pageMetaSource(storage, username);
+        const name = profile.display_name;
         return {
-          noindex: !listed,
-          title: `${page.profile.displayName} — Atoolia`,
-          description: page.profile.headline ?? page.profile.bio?.slice(0, 180) ?? `Projects by ${page.profile.displayName} on Atoolia`,
-          url: `${config.appUrl}/u/${page.profile.username}`,
-          image: image(page.profile.avatar),
+          noindex: profile.listed !== true,
+          title: `${name} — Atoolia`,
+          description: profile.headline ?? profile.bio?.slice(0, 180) ?? `Projects by ${name} on Atoolia`,
+          url: `${config.appUrl}/u/${profile.username}`,
+          image: image(profile.avatar),
         };
       }),
     );
     app.get(
       '/u/:username/:slug',
       share(async ({ username, slug }) => {
-        const page = await getPublicProject(storage, username, slug, null);
-        const listed = (await storage.getProfileByUsername(page.profile.username))?.listed === true;
+        const { profile, project } = await pageMetaSource(storage, username, slug);
         return {
-          noindex: !listed || !page.project.listed,
-          title: `${page.project.title} — ${page.profile.displayName}`,
-          description: page.project.summary ?? `A project by ${page.profile.displayName} on Atoolia`,
-          url: `${config.appUrl}/u/${page.profile.username}/${page.project.slug}`,
-          image: image(displayImage(page.project)),
+          noindex: profile.listed !== true || project!.listed === false,
+          title: `${project!.title} — ${profile.display_name}`,
+          description: project!.summary ?? `A project by ${profile.display_name} on Atoolia`,
+          url: `${config.appUrl}/u/${profile.username}/${project!.slug}`,
+          image: image(displayImage({ coverImage: project!.cover_image, autoScreenshot: project!.auto_screenshot ?? null })),
         };
       }),
     );

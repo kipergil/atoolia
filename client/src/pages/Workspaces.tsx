@@ -5,7 +5,6 @@ import { useLocation } from 'wouter';
 import { WorkspaceRole } from '@shared/enums';
 import { slugify } from '@shared/logic';
 import type { MyWorkspace } from '@shared/types';
-import { can } from '@shared/workspaces';
 import { PageHeader } from '@/components/AppShell';
 import { Field, ToggleRow } from '@/components/Field';
 import { LockedHint } from '@/components/LockedHint';
@@ -14,16 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { setManagedPage } from '@/lib/curation';
+import { openWorkspace } from '@/lib/workspace-nav';
 import { useAcceptInvite, useCreateWorkspace, useLeaveWorkspace, useMe, useWorkspaces } from '@/lib/hooks';
-import { errorMessage, queryClient } from '@/lib/queryClient';
-
-/** Switches the whole dashboard onto a workspace: every screen then works on it, at this person's role. */
-export function openWorkspace(ws: Pick<MyWorkspace, 'id' | 'name' | 'username' | 'role'>, navigate: (to: string) => void) {
-  setManagedPage({ accountId: ws.id, username: ws.username, displayName: ws.name, workspace: true });
-  queryClient.clear();
-  navigate(can(ws.role, 'dashboard') ? '/dashboard' : '/dashboard/preview');
-}
+import { errorMessage } from '@/lib/queryClient';
 
 export default function Workspaces() {
   const me = useMe();

@@ -14,7 +14,7 @@ import { ClaimBar, usePageClaim } from '@/components/ClaimBar';
 import { Avatar, MissingPage, PortfolioSkeleton, ProjectCard, PublicFrame, SocialLinks } from '@/components/PublicBits';
 import { useJoinWorkspace, usePortfolio } from '@/lib/hooks';
 import { errorMessage } from '@/lib/queryClient';
-import { openWorkspace } from '@/pages/Workspaces';
+import { openWorkspace } from '@/lib/workspace-nav';
 import { cn } from '@/lib/utils';
 
 export default function PublicPortfolio({ username }: { username: string }) {
