@@ -18,7 +18,7 @@ import { openWorkspace } from '@/lib/workspace-nav';
 import { cn } from '@/lib/utils';
 
 export default function PublicPortfolio({ username }: { username: string }) {
-  const { data, isLoading, isError } = usePortfolio(username);
+  const { data, isPending: isLoading, isError } = usePortfolio(username);
   // Starts checking a claim link alongside the page data, not after it.
   const claim = usePageClaim(username);
   const [query, setQuery] = useState('');

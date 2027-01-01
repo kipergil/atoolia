@@ -15,8 +15,9 @@ export const keys = {
   categories: ['categories'] as const,
   links: ['links'] as const,
   feedback: ['feedback'] as const,
-  portfolio: (username: string) => ['public', username] as const,
-  publicProject: (username: string, slug: string) => ['public', username, slug] as const,
+  // Public pages differ for a signed-in viewer (owner, workspace member), so the answer is kept per sign-in state.
+  portfolio: (username: string, signedIn = false) => ['public', username, { signedIn }] as const,
+  publicProject: (username: string, slug: string, signedIn = false) => ['public', username, slug, { signedIn }] as const,
 };
 
 export function useMe() {
@@ -45,14 +46,29 @@ export const useProject = (id: string) =>
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories') });
 export const useProfileLinks = () => useQuery({ queryKey: keys.links, queryFn: () => api<SocialLink[]>('/links') });
 export const useFeedback = (enabled = true) => useQuery({ queryKey: keys.feedback, queryFn: () => api<Feedback[]>('/feedback'), enabled });
-export const usePortfolio = (username: string) =>
-  useQuery({ queryKey: keys.portfolio(username), queryFn: () => api<PublicPortfolio>(`/public/u/${encodeURIComponent(username)}`), retry: false });
-export const usePublicProject = (username: string, slug: string) =>
-  useQuery({
-    queryKey: keys.publicProject(username, slug),
+/**
+ * Waits until the sign-in state is known: asking earlier would send a signed-in
+ * owner or member the anonymous answer (without their token, and possibly
+ * from the edge cache).
+ */
+export const usePortfolio = (username: string) => {
+  const { isLoaded, isSignedIn } = useSession();
+  return useQuery({
+    queryKey: keys.portfolio(username, isSignedIn),
+    queryFn: () => api<PublicPortfolio>(`/public/u/${encodeURIComponent(username)}`),
+    retry: false,
+    enabled: isLoaded,
+  });
+};
+export const usePublicProject = (username: string, slug: string) => {
+  const { isLoaded, isSignedIn } = useSession();
+  return useQuery({
+    enabled: isLoaded,
+    queryKey: keys.publicProject(username, slug, isSignedIn),
     queryFn: () => api<PublicProject>(`/public/u/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`),
     retry: false,
   });
+};
 
 export type DirectoryTab = 'featured' | 'projects' | 'makers';
 export interface DirectoryParams {

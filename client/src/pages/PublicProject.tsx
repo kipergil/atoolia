@@ -85,7 +85,7 @@ function ProjectSkeleton() {
 }
 
 export default function PublicProject({ username, slug }: { username: string; slug: string }) {
-  const { data, isLoading, isError } = usePublicProject(username, slug);
+  const { data, isPending: isLoading, isError } = usePublicProject(username, slug);
   if (isLoading) {
     return (
       <PublicFrame accent="ink">

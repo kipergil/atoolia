@@ -1,62 +1,72 @@
-import { ClerkProvider, SignIn, SignUp, UserButton, useAuth, useUser } from '@clerk/react';
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
-import { isNewAccount, track } from './analytics';
-import { setTokenSource } from './queryClient';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useLocation } from 'wouter';
+import { clerkNeeded } from './auth-gate';
+import { SessionContext } from './session';
 
 /**
- * The app's only contact with Clerk. Pages read the session through
- * useSession() so they do not depend on Clerk being configured — without a
- * publishable key the public pages still render, signed out.
+ * The app's only door to Clerk. Pages read the session through useSession(),
+ * so they never depend on Clerk directly. Clerk itself (several hundred KB) is
+ * loaded only when a page needs it: anywhere outside the public pages, or on
+ * a public page for someone who may be signed in. A signed-out visitor to the
+ * home page or a portfolio never downloads it. Without a publishable key the
+ * public pages still render, signed out.
  */
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 export const authConfigured = Boolean(publishableKey);
+export { useSession } from './session';
 
-interface Session {
-  isLoaded: boolean;
-  isSignedIn: boolean;
-}
-const SessionContext = createContext<Session>({ isLoaded: true, isSignedIn: false });
-export const useSession = () => useContext(SessionContext);
+const ClerkRoot = lazy(() => import('./auth-clerk'));
+const ClerkSignIn = lazy(() => import('./auth-clerk').then((m) => ({ default: m.ClerkSignIn })));
+const ClerkSignUp = lazy(() => import('./auth-clerk').then((m) => ({ default: m.ClerkSignUp })));
+const ClerkAccountButton = lazy(() => import('./auth-clerk').then((m) => ({ default: m.ClerkAccountButton })));
 
-function ClerkSession({ children }: { children: ReactNode }) {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
-  useEffect(() => {
-    setTokenSource(() => getToken());
-    return () => setTokenSource(null);
-  }, [getToken]);
-  const { user } = useUser();
-  const createdAt = user?.createdAt;
-  const counted = useRef(false);
-  useEffect(() => {
-    if (counted.current || !isNewAccount(createdAt)) return;
-    counted.current = true;
-    track('sign_up');
-  }, [createdAt]);
-  return <SessionContext.Provider value={{ isLoaded, isSignedIn: Boolean(isSignedIn) }}>{children}</SessionContext.Provider>;
-}
+const SIGNED_OUT = { isLoaded: true, isSignedIn: false };
+const LOADING = { isLoaded: false, isSignedIn: false };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  if (!publishableKey) return <>{children}</>;
+  const [location] = useLocation();
+  const [wanted, setWanted] = useState(() => clerkNeeded(location, document.cookie));
+  // Once loaded, Clerk stays: leaving the dashboard for a public page keeps the session.
+  useEffect(() => {
+    if (!wanted && clerkNeeded(location, document.cookie)) setWanted(true);
+  }, [location, wanted]);
+
+  if (!publishableKey || !wanted) return <SessionContext.Provider value={SIGNED_OUT}>{children}</SessionContext.Provider>;
   return (
-    <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/" signInUrl="/sign-in" signUpUrl="/sign-up">
-      <ClerkSession>{children}</ClerkSession>
-    </ClerkProvider>
+    <Suspense fallback={<SessionContext.Provider value={LOADING}>{children}</SessionContext.Provider>}>
+      <ClerkRoot publishableKey={publishableKey}>{children}</ClerkRoot>
+    </Suspense>
   );
 }
 
-const clerkAppearance = { variables: { borderRadius: '0.5rem', fontFamily: '"Hanken Grotesk Variable", system-ui, sans-serif' } };
-
 export function SignInCard() {
   if (!publishableKey) return <NotConfigured />;
-  return <SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" fallbackRedirectUrl="/dashboard" appearance={clerkAppearance} />;
+  return (
+    <Suspense fallback={<CardSkeleton />}>
+      <ClerkSignIn />
+    </Suspense>
+  );
 }
 export function SignUpCard() {
   if (!publishableKey) return <NotConfigured />;
-  return <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" fallbackRedirectUrl="/dashboard" appearance={clerkAppearance} />;
+  return (
+    <Suspense fallback={<CardSkeleton />}>
+      <ClerkSignUp />
+    </Suspense>
+  );
 }
+/** Only shown to someone signed in, which means Clerk has loaded. */
 export function AccountButton() {
   if (!publishableKey) return null;
-  return <UserButton />;
+  return (
+    <Suspense fallback={<span aria-hidden className="inline-block h-7 w-7 rounded-full bg-muted" />}>
+      <ClerkAccountButton />
+    </Suspense>
+  );
+}
+
+function CardSkeleton() {
+  return <div aria-busy="true" aria-label="Loading sign-in" className="h-[420px] w-[min(400px,90vw)] animate-pulse rounded-xl border bg-card" />;
 }
 
 function NotConfigured() {
